@@ -26,8 +26,7 @@
     show(source);
   });
 
-  window.addEventListener("f3osi-presence", function (event) {
-    var presence = event.detail;
+  function onPresence(presence) {
     var next = presence && presence.spotify ? presence.spotify : null;
     track = next;
     if (!open) return;
@@ -36,7 +35,12 @@
       return;
     }
     paint(track);
+  }
+
+  window.addEventListener("f3osi-presence", function (event) {
+    onPresence(event.detail);
   });
+  if (window.F3OSI_PRESENCE) onPresence(window.F3OSI_PRESENCE);
 
   window.addEventListener("keydown", function (event) {
     if (!open) return;
@@ -59,6 +63,7 @@
     wash.className = "now-wash";
     wash.alt = "";
     wash.decoding = "async";
+    wash.crossOrigin = "anonymous";
     root.appendChild(wash);
 
     var shade = document.createElement("div");
@@ -69,7 +74,7 @@
     close.type = "button";
     close.className = "now-close";
     close.setAttribute("aria-label", "Close now playing");
-    close.textContent = "Close";
+    close.textContent = "\u00d7";
     close.addEventListener("click", hide);
     root.appendChild(close);
 
@@ -109,7 +114,7 @@
     stage.appendChild(times);
 
     openLink = document.createElement("a");
-    openLink.className = "now-open";
+    openLink.className = "now-spotify";
     openLink.target = "_blank";
     openLink.rel = "noopener noreferrer";
     openLink.textContent = "Open in Spotify";

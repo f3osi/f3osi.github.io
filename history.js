@@ -9,11 +9,15 @@
   var live = null;
   var fetched = false;
 
-  window.addEventListener("f3osi-presence", function (event) {
-    var presence = event.detail;
+  function onPresence(presence) {
     live = presence && presence.spotify ? presence.spotify : null;
     render();
+  }
+
+  window.addEventListener("f3osi-presence", function (event) {
+    onPresence(event.detail);
   });
+  if (window.F3OSI_PRESENCE) onPresence(window.F3OSI_PRESENCE);
 
   fetchHistory();
   window.setInterval(fetchHistory, 60000);

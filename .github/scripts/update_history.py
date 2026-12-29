@@ -165,6 +165,15 @@ def week_counts(tracks, now_ms):
     return ranked
 
 
+def read_payload():
+    try:
+        with open(HISTORY_PATH, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def write_history(tracks):
     now_ms = int(time.time() * 1000)
     payload = {
@@ -172,6 +181,10 @@ def write_history(tracks):
         "tracks": tracks[:MAX_TRACKS],
         "week": week_counts(tracks, now_ms),
     }
+    previous = read_payload()
+    if previous.get("tracks") == payload["tracks"] and previous.get("week") == payload["week"]:
+        print("history unchanged")
+        return previous
     tmp = HISTORY_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)

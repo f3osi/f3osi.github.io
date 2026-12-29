@@ -2439,7 +2439,8 @@ html[data-theme="light"] .presence-times {
 
 @media (max-width: 860px) {
   #discord.has-presence,
-  #spotify.has-presence {
+  #spotify.has-presence,
+  #spotify.has-history {
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -2635,10 +2636,11 @@ button.presence-hero {
 
 .game-badge-time {
   flex: 0 0 auto;
-  color: var(--muted);
+  color: var(--title);
   font-family: var(--mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  opacity: 0.86;
 }
 
 html[data-theme="light"] .game-badge {
@@ -2646,13 +2648,13 @@ html[data-theme="light"] .game-badge {
 }
 
 body.has-game-theme .album-wash.is-on {
-  opacity: 0.4;
-  filter: blur(34px) saturate(1.12) brightness(0.7);
+  opacity: 0.48;
+  filter: blur(28px) saturate(1.18) brightness(0.62);
 }
 
 html[data-theme="light"] body.has-game-theme .album-wash.is-on {
-  opacity: 0.26;
-  filter: blur(40px) saturate(1.04) brightness(1.1);
+  opacity: 0.34;
+  filter: blur(36px) saturate(1.08) brightness(1.06);
 }
 
 .listen-history {
@@ -2796,6 +2798,7 @@ body.now-open {
   object-fit: cover;
   filter: blur(42px) saturate(1.15);
   transform: scale(1.08);
+  animation: now-wash 14s ease-in-out infinite;
 }
 
 .now-shade {
@@ -2817,12 +2820,15 @@ html[data-theme="light"] .now-shade {
   top: max(16px, env(safe-area-inset-top));
   right: max(16px, env(safe-area-inset-right));
   z-index: 2;
-  min-height: 36px;
-  padding: 0 14px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   background: rgba(8, 12, 22, 0.45);
   color: #f7fbff;
+  font-size: 26px;
+  line-height: 1;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
@@ -2907,7 +2913,7 @@ html[data-theme="light"] .now-close {
   font-variant-numeric: tabular-nums;
 }
 
-.now-open {
+.now-spotify {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2921,6 +2927,10 @@ html[data-theme="light"] .now-close {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--album-accent, #1db954) 42%, transparent);
 }
 
+html[data-theme="light"] .now-spotify {
+  background: rgba(255, 255, 255, 0.62);
+}
+
 @keyframes now-breathe {
   0%,
   100% {
@@ -2928,6 +2938,16 @@ html[data-theme="light"] .now-close {
   }
   50% {
     transform: scale(1.025);
+  }
+}
+
+@keyframes now-wash {
+  0%,
+  100% {
+    transform: scale(1.08) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.14) translate3d(-1.6%, 1.2%, 0);
   }
 }
 
@@ -2966,6 +2986,30 @@ html[data-theme="light"] .now-close {
     padding-bottom: 132px;
   }
 
+  #spotify.has-history.has-presence .logo-stage {
+    width: min(56px, 15vw);
+    height: min(56px, 15vw);
+  }
+
+  #spotify.has-history.has-presence .avatar-ring {
+    width: 54px;
+    height: 54px;
+  }
+
+  #spotify.has-history.has-presence .avatar {
+    width: 46px;
+    height: 46px;
+  }
+
+  #spotify.has-history.has-presence .profile-card {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  #spotify.has-history.has-presence .listen-history {
+    gap: 8px;
+  }
+
   .game-badge {
     top: max(70px, calc(env(safe-area-inset-top) + 60px));
     max-width: min(94vw, 380px);
@@ -2974,6 +3018,7 @@ html[data-theme="light"] .now-close {
 
 @media (prefers-reduced-motion: reduce) {
   .now-art,
+  .now-wash,
   .game-badge,
   .now-playing {
     animation: none;
