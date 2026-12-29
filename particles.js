@@ -27,6 +27,7 @@
   let raf = 0;
   let time = 0;
   let theme = "dark";
+  let albumPalette = null;
   let visible = true;
   let running = false;
   let mode = "intro";
@@ -380,7 +381,7 @@
   }
 
   function setMood(name) {
-    const next = MOODS[name] || MOODS.hero;
+    const next = albumPalette || MOODS[name] || MOODS.hero;
     mood.ta = next.a.slice();
     mood.tb = next.b.slice();
   }
@@ -478,6 +479,10 @@
     },
     setTheme: function (next) {
       theme = next;
+    },
+    setPalette: function (next) {
+      albumPalette = next && next.a && next.b ? { a: next.a.slice(), b: next.b.slice() } : null;
+      setMood(document.body.dataset.mood || "hero");
     },
     nudgeScroll: function (delta) {
       if (reduced() || !delta) return;

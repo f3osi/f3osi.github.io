@@ -38,6 +38,8 @@ function fallback() {
     finishIntro: function () {},
     setActive: function () {},
     resize: function () {},
+    setTheme: function () {},
+    setPalette: function () {},
   };
 }
 
@@ -82,7 +84,8 @@ function boot() {
     pmrem.dispose();
   }
 
-  scene.add(new THREE.HemisphereLight(0xd7e7ff, 0x080910, 0.38));
+  const hemi = new THREE.HemisphereLight(0xd7e7ff, 0x080910, 0.38);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffffff, 1.05);
   key.position.set(3.2, 4.6, 7.2);
   scene.add(key);
@@ -809,7 +812,28 @@ function boot() {
       }
     },
     resize: resize,
+    setTheme: function (next) {
+      const light = next === "light";
+      hemi.color.set(light ? 0xffffff : 0xd7e7ff);
+      hemi.groundColor.set(light ? 0xd5e0f2 : 0x080910);
+      hemi.intensity = light ? 0.72 : 0.38;
+      key.intensity = light ? 0.92 : 1.05;
+      rim.color.set(light ? 0x8fb4ff : 0xb9dcff);
+    },
+    setPalette: function (palette) {
+      if (!palette) {
+        this.setTheme(document.documentElement.dataset.theme);
+        fill.color.set(0xfff6ee);
+        return;
+      }
+      const ice = palette.ice || palette.moodB;
+      const glow = palette.moodA || palette.glow;
+      if (ice) rim.color.setRGB(ice[0] / 255, ice[1] / 255, ice[2] / 255);
+      if (glow) fill.color.setRGB(glow[0] / 255, glow[1] / 255, glow[2] / 255);
+      if (palette.moodB) hemi.color.setRGB(palette.moodB[0] / 255, palette.moodB[1] / 255, palette.moodB[2] / 255);
+    },
   };
+  window.Stage.setTheme(document.documentElement.dataset.theme);
 
   function armGyro() {
     if (gyroArmed) return;

@@ -483,6 +483,7 @@
     discordPage.classList.remove("has-presence");
     spotifyPage.classList.remove("has-presence");
     document.body.classList.remove("has-presence");
+    window.dispatchEvent(new CustomEvent("f3osi-presence", { detail: null }));
   }
 
   function render(presence) {
@@ -519,6 +520,7 @@
       setHidden(ui.spotifyStack, true);
     }
     tick();
+    window.dispatchEvent(new CustomEvent("f3osi-presence", { detail: presence }));
   }
 
   function reveal(node) {

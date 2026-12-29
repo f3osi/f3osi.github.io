@@ -588,6 +588,7 @@
     });
     if (id === "hero") syncOrbit();
     if (window.Stage && window.Stage.setActive) window.Stage.setActive(id);
+    if (window.Stage && window.Stage.setTheme) window.Stage.setTheme(document.documentElement.dataset.theme);
     if (!nav) return;
     let current = null;
     Array.from(nav.querySelectorAll("a")).forEach(function (a) {
@@ -864,23 +865,71 @@
   function bindTheme() {
     const toggle = document.getElementById("theme-toggle");
     if (!toggle) return;
-    toggle.addEventListener("click", function () {
+    toggle.addEventListener("click", function (event) {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-      applyTheme(next);
-      localStorage.setItem("f3osi-theme", next);
+      revealTheme(next, event);
     });
+  }
+
+  function revealTheme(next, event) {
+    const toggle = document.getElementById("theme-toggle");
+    const rect = toggle ? toggle.getBoundingClientRect() : { left: window.innerWidth - 36, top: 28, width: 40, height: 40 };
+    const x = event && event.clientX ? event.clientX : rect.left + rect.width / 2;
+    const y = event && event.clientY ? event.clientY : rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const apply = function () {
+      applyTheme(next);
+      try {
+        localStorage.setItem("f3osi-theme", next);
+      } catch (err) {}
+    };
+    if (softMotion) {
+      apply();
+      return;
+    }
+    if (document.startViewTransition) {
+      const transition = document.startViewTransition(apply);
+      transition.ready
+        .then(function () {
+          document.documentElement.animate(
+            {
+              clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"],
+            },
+            { duration: 720, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" }
+          );
+        })
+        .catch(function () {});
+      return;
+    }
+    const veil = document.createElement("div");
+    veil.className = "theme-veil";
+    veil.style.setProperty("--tx", x + "px");
+    veil.style.setProperty("--ty", y + "px");
+    veil.style.setProperty("--tr", radius + "px");
+    document.body.appendChild(veil);
+    window.requestAnimationFrame(function () {
+      veil.classList.add("is-on");
+    });
+    window.setTimeout(apply, 280);
+    window.setTimeout(function () {
+      veil.remove();
+    }, 780);
   }
 
   function applyTheme(theme) {
     theme = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", theme === "light" ? "#EFF5FE" : "#010103");
     const toggle = document.getElementById("theme-toggle");
     if (toggle) {
-      toggle.setAttribute("aria-label", theme === "light" ? "Switch to night theme" : "Switch to day theme");
+      toggle.setAttribute("aria-label", theme === "light" ? "Switch to black theme" : "Switch to white theme");
+      toggle.setAttribute("aria-pressed", theme === "light" ? "true" : "false");
     }
     if (window.Field) window.Field.setTheme(theme);
+    if (window.Stage && window.Stage.setTheme) window.Stage.setTheme(theme);
+    window.dispatchEvent(new Event("f3osi-theme"));
   }
 
   function bindClock() {

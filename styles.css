@@ -570,6 +570,59 @@ html[data-theme="light"] .theme-icon {
   background: var(--ice);
 }
 
+.theme-toggle {
+  position: relative;
+  overflow: hidden;
+}
+
+.theme-icon {
+  transition: transform 0.55s var(--spring), background-color 0.45s var(--ease), box-shadow 0.45s var(--ease);
+}
+
+html[data-theme="light"] .theme-icon {
+  transform: rotate(180deg) scale(1.05);
+}
+
+.theme-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background: var(--floor);
+  clip-path: circle(0px at var(--tx) var(--ty));
+  transition: clip-path 0.7s var(--ease);
+}
+
+.theme-veil.is-on {
+  clip-path: circle(var(--tr) at var(--tx) var(--ty));
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme="light"] body::after {
+  opacity: 0.05;
+  background-image: radial-gradient(rgba(16, 28, 52, 0.28) 0.6px, transparent 0.7px);
+}
+
+html[data-theme="light"] .glow {
+  opacity: 0.9;
+}
+
+html[data-theme="light"] .mast,
+html[data-theme="light"] .logo {
+  color: var(--title);
+}
+
+html[data-theme="light"] h1 {
+  text-shadow:
+    0 0 18px rgba(22, 70, 210, 0.18),
+    0 0 42px rgba(22, 70, 210, 0.1);
+}
+
 html[data-theme="light"] .orbit-slot {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(226, 236, 255, 0.8));
   box-shadow:
