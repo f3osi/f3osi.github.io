@@ -418,6 +418,7 @@
       song: song,
       artist: artist,
       album: cleanText(track.album, 80),
+      id: trackId,
       image: safeImageUrl(track.album_art_url) || safeImageUrl(spotifyArt(track.album_art_url)),
       href: "https://open.spotify.com/track/" + trackId,
       start: start,
@@ -633,6 +634,9 @@
   function art(src) {
     var img = document.createElement("img");
     img.className = "presence-art";
+    if (typeof src === "string" && src.indexOf("https://i.scdn.co/") === 0) {
+      img.crossOrigin = "anonymous";
+    }
     img.src = src;
     img.alt = "";
     img.width = 56;

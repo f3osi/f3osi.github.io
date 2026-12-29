@@ -216,6 +216,153 @@ button {
   transition: background 0.8s var(--ease);
 }
 
+.album-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 1.1s var(--ease);
+}
+
+.album-aurora.is-on {
+  opacity: 1;
+}
+
+.album-wash,
+.album-layer {
+  position: absolute;
+  inset: -18%;
+  opacity: 0;
+  transition: opacity 2.5s var(--ease);
+}
+
+.album-wash.is-on,
+.album-layer.is-on {
+  opacity: 1;
+}
+
+.album-wash {
+  width: 136%;
+  height: 136%;
+  object-fit: cover;
+  filter: blur(42px) saturate(1.15);
+  transform: scale(1.08);
+  opacity: 0;
+}
+
+.album-wash.is-on {
+  opacity: 0.28;
+}
+
+html[data-theme="light"] .album-wash.is-on {
+  opacity: 0.2;
+  filter: blur(48px) saturate(1.05) brightness(1.12);
+}
+
+.album-blob {
+  position: absolute;
+  width: 72vmax;
+  height: 72vmax;
+  border-radius: 50%;
+  filter: blur(48px);
+  opacity: 0.55;
+  transform: translate3d(0, 0, 0);
+  animation: album-drift 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.album-blob:nth-child(1) {
+  left: -18%;
+  top: -22%;
+}
+
+.album-blob:nth-child(2) {
+  right: -24%;
+  top: 8%;
+  width: 64vmax;
+  height: 64vmax;
+  animation-duration: 26s;
+  animation-delay: -7s;
+}
+
+.album-blob:nth-child(3) {
+  left: 8%;
+  bottom: -28%;
+  width: 78vmax;
+  height: 70vmax;
+  animation-duration: 24s;
+  animation-delay: -12s;
+}
+
+.album-blob:nth-child(4) {
+  right: 4%;
+  bottom: -8%;
+  width: 52vmax;
+  height: 52vmax;
+  opacity: 0.4;
+  animation-duration: 28s;
+  animation-delay: -4s;
+}
+
+html[data-theme="light"] .album-blob {
+  opacity: 0.42;
+  filter: blur(54px);
+}
+
+.album-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 0.6px, transparent 0.7px);
+  background-size: 3px 3px;
+}
+
+html[data-theme="light"] .album-grain {
+  opacity: 0.05;
+  background-image: radial-gradient(rgba(16, 28, 52, 0.28) 0.6px, transparent 0.7px);
+}
+
+@keyframes album-drift {
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+
+body.has-album .glow {
+  opacity: 0.35;
+}
+
+body.has-album .presence-bar-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--album-accent) 72%, #1db954), var(--album-accent));
+}
+
+body.has-album .presence-hero {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 1px color-mix(in srgb, var(--album-accent) 34%, transparent);
+}
+
+body.has-album .btn {
+  border-color: color-mix(in srgb, var(--brand) 58%, var(--album-accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-blob {
+    animation: none;
+  }
+
+  .album-wash,
+  .album-layer,
+  .album-aurora {
+    transition-duration: 0.01s;
+  }
+}
+
 .orbs {
   position: fixed;
   inset: 0;

@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-IbJifQYMnPrJwLCTDDcm75Cwxprwr4zChG1k9VBHtkU='; style-src 'self'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net https://i.scdn.co; font-src 'self'; connect-src 'self' https://api.lanyard.rest wss://api.lanyard.rest; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-IbJifQYMnPrJwLCTDDcm75Cwxprwr4zChG1k9VBHtkU='; style-src 'self'; img-src 'self' data: blob: https://cdn.discordapp.com https://media.discordapp.net https://i.scdn.co; font-src 'self'; connect-src 'self' https://api.lanyard.rest wss://api.lanyard.rest https://i.scdn.co; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'none'"
         },
         {
           "key": "X-Content-Type-Options",

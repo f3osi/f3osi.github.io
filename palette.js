@@ -1,46 +1,93 @@
 (function () {
-  var currentUrl = "";
+  var currentKey = "";
+  var loadingKey = "";
   var album = null;
-  var tween = 0;
-  var from = null;
-  var to = null;
-  var started = 0;
-  var DURATION = 2000;
+  var artUrl = "";
+  var active = "a";
+  var root = null;
+  var fadeTimer = 0;
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   window.addEventListener("f3osi-presence", function (event) {
     var presence = event.detail;
-    var url = presence && presence.spotify && presence.spotify.image ? presence.spotify.image : "";
+    var track = presence && presence.spotify ? presence.spotify : null;
+    var url = track && track.image ? track.image : "";
+    var key = track && (track.id || url) ? String(track.id || url) + "|" + url : "";
     if (!url) {
-      currentUrl = "";
+      currentKey = "";
+      loadingKey = "";
       album = null;
-      easeTo(defaultPalette());
+      artUrl = "";
+      hideAurora();
       return;
     }
-    if (url === currentUrl && album) {
-      easeTo(buildPalette(album));
+    if (key === currentKey && (album || loadingKey === key)) {
+      if (album) showAurora(album, url, false);
       return;
     }
-    currentUrl = url;
+    var hadAlbum = Boolean(album);
+    currentKey = key;
+    loadingKey = key;
     extract(url, function (colors) {
-      if (url !== currentUrl) return;
+      if (key !== currentKey) return;
+      loadingKey = "";
       if (!colors) {
         album = null;
-        easeTo(defaultPalette());
+        artUrl = "";
+        hideAurora();
         return;
       }
       album = colors;
-      easeTo(buildPalette(colors));
+      artUrl = url;
+      showAurora(colors, url, hadAlbum);
     });
   });
 
   window.addEventListener("f3osi-theme", function () {
-    easeTo(album ? buildPalette(album) : defaultPalette());
+    if (album) showAurora(album, artUrl, true);
   });
 
   function extract(url, done) {
+    fetchColors(url, function (colors) {
+      if (colors) {
+        done(colors);
+        return;
+      }
+      loadColors(corsUrl(url), done);
+    });
+  }
+
+  function corsUrl(url) {
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "cors=1";
+  }
+
+  function fetchColors(url, done) {
+    if (!window.fetch || !window.URL || !URL.createObjectURL) {
+      done(null);
+      return;
+    }
+    window
+      .fetch(url, { mode: "cors", credentials: "omit", cache: "reload" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("album");
+        return res.blob();
+      })
+      .then(function (blob) {
+        var obj = URL.createObjectURL(blob);
+        loadColors(obj, function (colors) {
+          URL.revokeObjectURL(obj);
+          done(colors);
+        });
+      })
+      .catch(function () {
+        done(null);
+      });
+  }
+
+  function loadColors(url, done) {
     try {
       var img = new Image();
-      img.crossOrigin = "anonymous";
+      if (url.indexOf("blob:") !== 0) img.crossOrigin = "anonymous";
       img.onload = function () {
         try {
           done(readColors(img));
@@ -59,201 +106,288 @@
 
   function readColors(img) {
     var canvas = document.createElement("canvas");
-    canvas.width = 28;
-    canvas.height = 28;
+    canvas.width = 36;
+    canvas.height = 36;
     var ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, 28, 28);
-    var data = ctx.getImageData(0, 0, 28, 28).data;
-    var buckets = {};
+    ctx.drawImage(img, 0, 0, 36, 36);
+    var data = ctx.getImageData(0, 0, 36, 36).data;
+    var pixels = [];
     for (var i = 0; i < data.length; i += 4) {
-      var r = data[i];
-      var g = data[i + 1];
-      var b = data[i + 2];
-      var a = data[i + 3];
-      if (a < 180) continue;
-      var max = Math.max(r, g, b);
-      var min = Math.min(r, g, b);
-      var sat = max === 0 ? 0 : (max - min) / max;
-      var lum = (r * 0.2126 + g * 0.7152 + b * 0.0722) / 255;
-      if (lum < 0.08 || lum > 0.94) continue;
-      var key = (r >> 4) + "," + (g >> 4) + "," + (b >> 4);
-      if (!buckets[key]) buckets[key] = { r: 0, g: 0, b: 0, n: 0, score: 0 };
-      buckets[key].r += r;
-      buckets[key].g += g;
-      buckets[key].b += b;
-      buckets[key].n += 1;
-      buckets[key].score += sat * 1.6 + (1 - Math.abs(lum - 0.5)) * 0.4;
+      if (data[i + 3] < 180) continue;
+      pixels.push([data[i], data[i + 1], data[i + 2]]);
     }
-    var ranked = Object.keys(buckets)
-      .map(function (key) {
-        var item = buckets[key];
-        return {
-          r: Math.round(item.r / item.n),
-          g: Math.round(item.g / item.n),
-          b: Math.round(item.b / item.n),
-          score: item.score,
-        };
-      })
-      .sort(function (a, b) {
-        return b.score - a.score;
-      });
-    if (!ranked.length) return null;
+    if (pixels.length < 8) return null;
+    var centers = kmeans(pixels, 4);
+    centers.sort(function (a, b) {
+      return score(b) - score(a);
+    });
     return {
-      a: ranked[0],
-      b: ranked[1] || ranked[0],
-      c: ranked[2] || ranked[0],
+      colors: centers.map(harmonize),
+      accent: accentFrom(centers),
     };
   }
 
-  function defaultPalette() {
+  function kmeans(pixels, k) {
+    var centers = [pixels[Math.floor(pixels.length * 0.18)].slice()];
+    while (centers.length < k) {
+      var best = pixels[0];
+      var bestDist = -1;
+      for (var i = 0; i < pixels.length; i += 1) {
+        var dist = 0;
+        for (var c = 0; c < centers.length; c += 1) {
+          dist += colorDist(pixels[i], centers[c]);
+        }
+        if (dist > bestDist) {
+          bestDist = dist;
+          best = pixels[i];
+        }
+      }
+      centers.push(best.slice());
+    }
+    for (var iter = 0; iter < 7; iter += 1) {
+      var sums = [];
+      var counts = [];
+      for (var s = 0; s < k; s += 1) {
+        sums.push([0, 0, 0]);
+        counts.push(0);
+      }
+      for (var p = 0; p < pixels.length; p += 1) {
+        var nearest = 0;
+        var nearestDist = colorDist(pixels[p], centers[0]);
+        for (var n = 1; n < k; n += 1) {
+          var d = colorDist(pixels[p], centers[n]);
+          if (d < nearestDist) {
+            nearest = n;
+            nearestDist = d;
+          }
+        }
+        sums[nearest][0] += pixels[p][0];
+        sums[nearest][1] += pixels[p][1];
+        sums[nearest][2] += pixels[p][2];
+        counts[nearest] += 1;
+      }
+      for (var u = 0; u < k; u += 1) {
+        if (!counts[u]) continue;
+        centers[u] = [
+          Math.round(sums[u][0] / counts[u]),
+          Math.round(sums[u][1] / counts[u]),
+          Math.round(sums[u][2] / counts[u]),
+        ];
+      }
+    }
+    return centers.map(function (rgb) {
+      return { r: rgb[0], g: rgb[1], b: rgb[2] };
+    });
+  }
+
+  function colorDist(a, b) {
+    var dr = a[0] - b[0];
+    var dg = a[1] - b[1];
+    var db = a[2] - b[2];
+    return dr * dr + dg * dg + db * db;
+  }
+
+  function score(color) {
+    var hsl = rgbToHsl(color.r, color.g, color.b);
+    return hsl.s * 1.4 + (1 - Math.abs(hsl.l - 0.5)) * 0.5;
+  }
+
+  function harmonize(color) {
     var light = document.documentElement.dataset.theme === "light";
-    if (light) {
-      return {
-        glow: [213, 230, 255],
-        ice: [22, 70, 210],
-        brand: [22, 70, 210],
-        moodA: [21, 75, 206],
-        moodB: [156, 207, 255],
-        floor: [239, 245, 254],
-      };
-    }
-    return {
-      glow: [6, 21, 47],
-      ice: [156, 207, 255],
-      brand: [156, 207, 255],
-      moodA: [21, 75, 206],
-      moodB: [156, 207, 255],
-      floor: [1, 1, 3],
-    };
+    var hsl = rgbToHsl(color.r, color.g, color.b);
+    hsl.s = Math.min(0.58, Math.max(0.26, hsl.s));
+    hsl.l = light ? Math.min(0.82, Math.max(0.68, hsl.l)) : Math.min(0.52, Math.max(0.28, hsl.l));
+    return hslToRgb(hsl.h, hsl.s, hsl.l);
   }
 
-  function buildPalette(colors) {
+  function accentFrom(colors) {
     var light = document.documentElement.dataset.theme === "light";
     var floor = light ? [239, 245, 254] : [1, 1, 3];
-    var vibrant = ensureContrast(colors.a, floor, light ? 3.2 : 3.4, light);
-    var second = ensureContrast(colors.b, floor, light ? 2.6 : 2.8, light);
-    var primary = [colors.a.r, colors.a.g, colors.a.b];
-    var glow = light ? mix(primary, [255, 255, 255], 0.62) : mix(primary, [0, 0, 0], 0.72);
-    return {
-      glow: glow,
-      ice: vibrant,
-      brand: vibrant,
-      moodA: primary,
-      moodB: second,
-      floor: floor,
-    };
-  }
-
-  function ensureContrast(color, floor, minRatio, light) {
-    var rgb = [color.r, color.g, color.b];
+    var best = colors[0];
+    for (var i = 1; i < colors.length; i += 1) {
+      if (score(colors[i]) > score(best)) best = colors[i];
+    }
+    var hsl = rgbToHsl(best.r, best.g, best.b);
+    hsl.s = Math.min(0.62, Math.max(0.34, hsl.s));
+    hsl.l = light ? 0.38 : 0.68;
+    var rgb = hslToRgb(hsl.h, hsl.s, hsl.l);
     var guard = 0;
-    while (contrast(rgb, floor) < minRatio && guard < 12) {
-      rgb = light ? mix(rgb, [8, 10, 16], 0.18) : mix(rgb, [255, 255, 255], 0.16);
+    while (contrast([rgb.r, rgb.g, rgb.b], floor) < (light ? 3.1 : 3.4) && guard < 10) {
+      rgb = light
+        ? mixRgb(rgb, { r: 12, g: 16, b: 24 }, 0.16)
+        : mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.14);
       guard += 1;
     }
     return rgb;
   }
 
-  function easeTo(next) {
-    from = readCurrent();
-    to = next;
-    started = performance.now();
-    if (tween) cancelAnimationFrame(tween);
-    step();
+  function ensureRoot() {
+    if (root) return root;
+    root = document.createElement("div");
+    root.className = "album-aurora";
+    root.setAttribute("aria-hidden", "true");
+    root.appendChild(makeArt("a"));
+    root.appendChild(makeArt("b"));
+    root.appendChild(makeLayer("a"));
+    root.appendChild(makeLayer("b"));
+    var grain = document.createElement("div");
+    grain.className = "album-grain";
+    root.appendChild(grain);
+    var glow = document.querySelector(".glow");
+    if (glow && glow.parentNode) glow.parentNode.insertBefore(root, glow);
+    else document.body.insertBefore(root, document.body.firstChild);
+    return root;
   }
 
-  function step() {
-    var t = Math.min(1, (performance.now() - started) / DURATION);
-    var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-    apply(lerpPalette(from, to, e));
-    if (t < 1) tween = requestAnimationFrame(step);
-    else {
-      tween = 0;
-      if (!album) {
-        clearPaint(document.documentElement);
-        clearPaint(document.body);
-        if (window.Field && window.Field.setPalette) window.Field.setPalette(null);
-        if (window.Stage && window.Stage.setPalette) window.Stage.setPalette(null);
-      }
+  function makeArt(id) {
+    var img = document.createElement("img");
+    img.className = "album-wash";
+    img.dataset.layer = id;
+    img.alt = "";
+    img.decoding = "async";
+    return img;
+  }
+
+  function makeLayer(id) {
+    var layer = document.createElement("div");
+    layer.className = "album-layer";
+    layer.dataset.layer = id;
+    for (var i = 0; i < 4; i += 1) {
+      var blob = document.createElement("i");
+      blob.className = "album-blob";
+      blob.style.setProperty("--i", String(i));
+      layer.appendChild(blob);
     }
+    return layer;
   }
 
-  function readCurrent() {
-    var styles = getComputedStyle(document.body);
-    return {
-      glow: parseColor(styles.getPropertyValue("--glow")) || defaultPalette().glow,
-      ice: parseColor(styles.getPropertyValue("--ice")) || defaultPalette().ice,
-      brand: parseColor(styles.getPropertyValue("--brand")) || defaultPalette().brand,
-      moodA: parseColor(styles.getPropertyValue("--mood-a")) || defaultPalette().moodA,
-      moodB: parseColor(styles.getPropertyValue("--mood-b")) || defaultPalette().moodB,
-      floor: parseColor(styles.getPropertyValue("--floor")) || defaultPalette().floor,
-    };
-  }
-
-  function paint(node, palette) {
-    node.style.setProperty("--glow", rgb(palette.glow));
-    node.style.setProperty("--ice", rgb(palette.ice));
-    node.style.setProperty("--mood-a", rgb(palette.moodA));
-    node.style.setProperty("--mood-b", rgb(palette.moodB));
-    node.style.setProperty("--brand", rgb(palette.brand));
-  }
-
-  function clearPaint(node) {
-    node.style.removeProperty("--glow");
-    node.style.removeProperty("--ice");
-    node.style.removeProperty("--mood-a");
-    node.style.removeProperty("--mood-b");
-    node.style.removeProperty("--brand");
-  }
-
-  function apply(palette) {
-    paint(document.documentElement, palette);
-    paint(document.body, palette);
-    var tinted = Boolean(album) || Boolean(tween);
+  function showAurora(palette, url, crossfade) {
+    ensureRoot();
+    var next = active === "a" ? "b" : "a";
+    if (!crossfade || !document.body.classList.contains("has-album")) next = active;
+    paintLayer(next, palette, url);
+    document.body.classList.add("has-album");
+    setAccent(palette.accent);
     if (window.Field && window.Field.setPalette) {
-      window.Field.setPalette(tinted ? { a: palette.moodA, b: palette.moodB } : null);
+      window.Field.setPalette({
+        a: [palette.colors[0].r, palette.colors[0].g, palette.colors[0].b],
+        b: [palette.colors[1].r, palette.colors[1].g, palette.colors[1].b],
+      });
     }
     if (window.Stage && window.Stage.setPalette) {
-      window.Stage.setPalette(tinted ? palette : null);
+      window.Stage.setPalette({
+        ice: [palette.accent.r, palette.accent.g, palette.accent.b],
+        moodA: [palette.colors[0].r, palette.colors[0].g, palette.colors[0].b],
+        moodB: [palette.colors[1].r, palette.colors[1].g, palette.colors[1].b],
+        glow: [palette.colors[2].r, palette.colors[2].g, palette.colors[2].b],
+      });
+    }
+    if (next === active) {
+      setLayerState(active, true);
+      setLayerState(active === "a" ? "b" : "a", false);
+      root.classList.add("is-on");
+      return;
+    }
+    setLayerState(next, true);
+    window.clearTimeout(fadeTimer);
+    fadeTimer = window.setTimeout(function () {
+      setLayerState(active, false);
+      active = next;
+    }, reduceMotion ? 0 : 2500);
+    root.classList.add("is-on");
+  }
+
+  function paintLayer(id, palette, url) {
+    var layer = root.querySelector('.album-layer[data-layer="' + id + '"]');
+    var wash = root.querySelector('.album-wash[data-layer="' + id + '"]');
+    var blobs = layer.querySelectorAll(".album-blob");
+    for (var i = 0; i < blobs.length; i += 1) {
+      var color = palette.colors[i] || palette.colors[0];
+      blobs[i].style.background = "rgb(" + color.r + "," + color.g + "," + color.b + ")";
+    }
+    if (wash && url) {
+      wash.crossOrigin = "anonymous";
+      wash.src = corsUrl(url);
     }
   }
 
-  function lerpPalette(a, b, t) {
+  function setLayerState(id, on) {
+    var layer = root.querySelector('.album-layer[data-layer="' + id + '"]');
+    var wash = root.querySelector('.album-wash[data-layer="' + id + '"]');
+    if (layer) layer.classList.toggle("is-on", on);
+    if (wash) wash.classList.toggle("is-on", on);
+  }
+
+  function setAccent(accent) {
+    var value = "rgb(" + accent.r + "," + accent.g + "," + accent.b + ")";
+    document.documentElement.style.setProperty("--album-accent", value);
+    document.body.style.setProperty("--album-accent", value);
+  }
+
+  function hideAurora() {
+    document.body.classList.remove("has-album");
+    document.documentElement.style.removeProperty("--album-accent");
+    document.body.style.removeProperty("--album-accent");
+    if (root) {
+      root.classList.remove("is-on");
+      setLayerState("a", false);
+      setLayerState("b", false);
+    }
+    if (window.Field && window.Field.setPalette) window.Field.setPalette(null);
+    if (window.Stage && window.Stage.setPalette) window.Stage.setPalette(null);
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255;
+    g /= 255;
+    b /= 255;
+    var max = Math.max(r, g, b);
+    var min = Math.min(r, g, b);
+    var h = 0;
+    var s = 0;
+    var l = (max + min) / 2;
+    var d = max - min;
+    if (d) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    return { h: h, s: s, l: l };
+  }
+
+  function hslToRgb(h, s, l) {
+    function hue(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    var r;
+    var g;
+    var b;
+    if (!s) {
+      r = g = b = l;
+    } else {
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      var p = 2 * l - q;
+      r = hue(p, q, h + 1 / 3);
+      g = hue(p, q, h);
+      b = hue(p, q, h - 1 / 3);
+    }
+    return { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255) };
+  }
+
+  function mixRgb(a, b, t) {
     return {
-      glow: mix(a.glow, b.glow, t),
-      ice: mix(a.ice, b.ice, t),
-      brand: mix(a.brand, b.brand, t),
-      moodA: mix(a.moodA, b.moodA, t),
-      moodB: mix(a.moodB, b.moodB, t),
-      floor: b.floor,
+      r: Math.round(a.r + (b.r - a.r) * t),
+      g: Math.round(a.g + (b.g - a.g) * t),
+      b: Math.round(a.b + (b.b - a.b) * t),
     };
-  }
-
-  function parseColor(value) {
-    if (!value) return null;
-    value = value.trim();
-    if (value.charAt(0) === "#") {
-      var hex = value.slice(1);
-      if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
-      if (hex.length !== 6) return null;
-      return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
-    }
-    var m = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (!m) return null;
-    return [Number(m[1]), Number(m[2]), Number(m[3])];
-  }
-
-  function mix(a, b, t) {
-    return [
-      Math.round(a[0] + (b[0] - a[0]) * t),
-      Math.round(a[1] + (b[1] - a[1]) * t),
-      Math.round(a[2] + (b[2] - a[2]) * t),
-    ];
-  }
-
-  function rgb(c) {
-    return "rgb(" + c[0] + ", " + c[1] + ", " + c[2] + ")";
   }
 
   function contrast(a, b) {
