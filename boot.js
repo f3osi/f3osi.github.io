@@ -1,4 +1,4 @@
-const bootScene = () => import("./scene.js");
+const bootScene = () => import("./scene.js?v=20261229d");
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", bootScene, { once: true });
 } else {

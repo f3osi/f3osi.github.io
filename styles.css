@@ -1990,6 +1990,12 @@ body[data-mood="x"] .platform-name {
   display: none !important;
 }
 
+.presence-stack,
+.presence-hero {
+  opacity: 1;
+  visibility: visible;
+}
+
 .presence-hero-text {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2104,7 +2110,7 @@ html[data-theme="light"] .presence-avatar-dot {
     0 0 0 1px color-mix(in srgb, var(--brand) 32%, transparent);
 }
 
-.presence-card:not(:has(.presence-art)) {
+.presence-card.presence-no-art {
   grid-template-columns: 1fr;
 }
 
@@ -2196,6 +2202,15 @@ html[data-theme="light"] .presence-bar {
 }
 
 @media (max-width: 860px) {
+  #discord.has-presence,
+  #spotify.has-presence {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    align-content: start;
+    padding-bottom: 118px;
+  }
+
   .presence-hero {
     margin-top: 14px;
     font-size: 12px;
@@ -2237,10 +2252,56 @@ html[data-theme="light"] .presence-bar {
 }
 
 @media (max-width: 860px) and (max-height: 760px) {
+  #discord.has-presence,
+  #spotify.has-presence {
+    padding-top: 58px;
+    padding-bottom: 96px;
+    gap: 6px;
+  }
+
   #discord.has-presence .logo-stage,
   #spotify.has-presence .logo-stage {
-    width: 72px;
-    height: 72px;
+    width: 56px;
+    height: 56px;
+  }
+
+  #discord.has-presence .avatar-ring,
+  #spotify.has-presence .avatar-ring {
+    width: 68px;
+    height: 68px;
+  }
+
+  #discord.has-presence .avatar,
+  #spotify.has-presence .avatar {
+    width: 60px;
+    height: 60px;
+  }
+
+  #discord.has-presence .profile-card,
+  #spotify.has-presence .profile-card {
+    padding: 10px 12px 10px;
+    gap: 6px;
+  }
+
+  #discord.has-presence .profile-name,
+  #spotify.has-presence .profile-name {
+    font-size: 22px;
+  }
+
+  #discord.has-presence .btn,
+  #spotify.has-presence .btn {
+    min-height: 40px;
+  }
+
+  #discord.has-presence .presence-card,
+  #spotify.has-presence .presence-card {
+    padding: 6px 8px;
+  }
+
+  #discord.has-presence .presence-art,
+  #spotify.has-presence .presence-art {
+    width: 42px;
+    height: 42px;
   }
 }
 

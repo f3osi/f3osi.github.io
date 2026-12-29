@@ -1,28 +1,38 @@
 (function () {
-  const USER_ID = "795078144196870174";
-  const REST_URL = "https://api.lanyard.rest/v1/users/" + USER_ID;
-  const SOCKET_URL = "wss://api.lanyard.rest/socket";
-  const POLL_MS = 30000;
-  const IMAGE_HOSTS = {
+  var USER_ID = "795078144196870174";
+  var REST_URL = "https://api.lanyard.rest/v1/users/" + USER_ID;
+  var SOCKET_URL = "wss://api.lanyard.rest/socket";
+  var POLL_MS = 30000;
+  var IMAGE_HOSTS = {
     "cdn.discordapp.com": true,
     "media.discordapp.net": true,
     "i.scdn.co": true,
   };
-  const STATUS_LABEL = {
+  var STATUS_LABEL = {
     online: "Online",
     idle: "Idle",
     dnd: "Do not disturb",
     offline: "Offline",
   };
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const discordPage = document.getElementById("discord");
-  const spotifyPage = document.getElementById("spotify");
-  const heroCopy = document.querySelector(".hero-copy");
+  var reduceMotion = false;
+  try {
+    reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (err) {}
+
+  var discordPage = document.getElementById("discord");
+  var spotifyPage = document.getElementById("spotify");
+  var heroCopy = document.querySelector(".hero-copy");
   if (!discordPage || !spotifyPage || !heroCopy) return;
 
-  const ui = mount();
-  const state = {
+  var ui;
+  try {
+    ui = mount();
+  } catch (err) {
+    return;
+  }
+
+  var state = {
     hidden: true,
     presence: null,
     socket: null,
@@ -31,34 +41,34 @@
     reconnectWait: 1000,
     poll: 0,
     tick: 0,
-    hello: false,
+    fetching: false,
   };
 
   start();
 
   function mount() {
-    const hero = el("p", "presence-hero");
-    hero.hidden = true;
+    var hero = el("p", "presence-hero");
+    setHidden(hero, true);
     hero.setAttribute("aria-live", "polite");
-    const heroDot = el("i", "presence-dot");
+    var heroDot = el("i", "presence-dot");
     heroDot.setAttribute("aria-hidden", "true");
-    const heroText = el("span", "presence-hero-text");
+    var heroText = el("span", "presence-hero-text");
     hero.appendChild(heroDot);
     hero.appendChild(heroText);
     heroCopy.appendChild(hero);
 
-    const discordRing = discordPage.querySelector(".avatar-ring");
-    const discordDot = el("i", "presence-dot presence-avatar-dot");
-    discordDot.hidden = true;
+    var discordRing = discordPage.querySelector(".avatar-ring");
+    var discordDot = el("i", "presence-dot presence-avatar-dot");
+    setHidden(discordDot, true);
     discordDot.setAttribute("aria-hidden", "true");
     if (discordRing) discordRing.appendChild(discordDot);
 
-    const discordStack = el("div", "presence-stack");
-    discordStack.hidden = true;
+    var discordStack = el("div", "presence-stack");
+    setHidden(discordStack, true);
     discordPage.appendChild(discordStack);
 
-    const spotifyStack = el("div", "presence-stack");
-    spotifyStack.hidden = true;
+    var spotifyStack = el("div", "presence-stack");
+    setHidden(spotifyStack, true);
     spotifyPage.appendChild(spotifyStack);
 
     return {
@@ -72,59 +82,69 @@
   }
 
   function start() {
-    if (useMock()) {
-      applyPayload(mockPayload());
+    try {
+      if (useMock()) {
+        applyPayload(mockPayload());
+        startTicker();
+        return;
+      }
+      fetchPresence();
+      connectSocket();
+      state.poll = window.setInterval(fetchPresence, POLL_MS);
       startTicker();
-      return;
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("pageshow", onPageShow);
+      window.addEventListener("focus", onVisible);
+    } catch (err) {
+      try {
+        fetchPresence();
+      } catch (inner) {}
     }
+  }
+
+  function onVisible() {
+    if (document.hidden) return;
     fetchPresence();
-    connectSocket();
-    state.poll = window.setInterval(fetchPresence, POLL_MS);
-    startTicker();
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) fetchPresence();
-    });
+    if (!state.socket) connectSocket();
+  }
+
+  function onPageShow() {
+    fetchPresence();
+    if (!state.socket) connectSocket();
   }
 
   function useMock() {
-    const host = location.hostname;
+    var host = location.hostname;
     if (host !== "localhost" && host !== "127.0.0.1") return false;
     return /(?:\?|&)presence=mock(?:&|$)/.test(location.search);
   }
 
   function mockPayload() {
-    const now = Date.now();
+    var now = Date.now();
     return {
       success: true,
       data: {
         discord_status: "online",
         listening_to_spotify: true,
         activities: [
-          {
-            type: 4,
-            name: "Custom Status",
-            state: "night drive",
-            emoji: { name: "🌙" },
-          },
+          { type: 4, name: "Custom Status", state: "night drive", emoji: { name: "🌙" } },
           {
             type: 0,
-            name: "Rocket League",
-            details: "Competitive",
-            state: "In a match",
-            application_id: "356877880938070016",
+            name: "Horizon Zero Dawn Remastered",
+            application_id: "1302316534445637695",
             assets: {
               large_image:
-                "mp:external/7vv6mfVSadfFXv-zXa0Yrgl3BlIPQiom2gtdkYrd_og/https/image.api.playstation.com/vulcan/ap/rnd/202612/0721/3396610d185c84a0c0f78a36579ca1666cca9542da4cb988.png",
+                "mp:external/Fba2pLE6kGHdc763lO9hY23bdBeifFjrNIhg7WoUlvw/https/image.api.playstation.com/vulcan/ap/rnd/202010/0221/vC7trMorHJgbImp8PCQvpI0p.png",
             },
-            timestamps: { start: now - 47 * 60 * 1000 },
+            timestamps: { start: now - 12 * 60 * 1000 },
           },
         ],
         spotify: {
-          track_id: "3kdlVcMVsSkbsUy8eQcBjI",
-          song: "Let Go",
-          artist: "Ark Patrol; Veronika Redd",
-          album: "Let Go",
-          album_art_url: "https://i.scdn.co/image/ab67616d0000b27364840995fe43bb2ec73a241d",
+          track_id: "6RktYGSRnCIss0xc9vy2Eo",
+          song: "A Final Sacrifice",
+          artist: "Luke Richards",
+          album: "Absolution",
+          album_art_url: "https://i.scdn.co/image/ab67616d0000b273a7f8584066a6fac357451341",
           timestamps: { start: now - 52000, end: now + 148000 },
         },
       },
@@ -132,23 +152,74 @@
   }
 
   function fetchPresence() {
-    fetch(REST_URL, { cache: "no-store" })
-      .then(function (res) {
-        return res.json().then(function (body) {
-          return { ok: res.ok, body: body };
-        });
-      })
-      .then(function (result) {
-        applyPayload(result.body);
-      })
-      .catch(function () {
-        hideAll();
-      });
+    if (state.fetching) return;
+    state.fetching = true;
+    requestJson(REST_URL, function (err, body) {
+      state.fetching = false;
+      if (err) return;
+      applyPayload(body);
+    });
+  }
+
+  function requestJson(url, done) {
+    var finished = false;
+    function finish(err, body) {
+      if (finished) return;
+      finished = true;
+      done(err, body);
+    }
+    if (window.fetch) {
+      try {
+        window
+          .fetch(url, { cache: "no-store", credentials: "omit" })
+          .then(function (res) {
+            return res.json();
+          })
+          .then(function (body) {
+            finish(null, body);
+          })
+          .catch(function () {
+            xhrJson(url, finish);
+          });
+        return;
+      } catch (err) {}
+    }
+    xhrJson(url, finish);
+  }
+
+  function xhrJson(url, done) {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status < 200 || xhr.status >= 300) {
+          try {
+            done(null, JSON.parse(xhr.responseText));
+          } catch (err) {
+            done(true);
+          }
+          return;
+        }
+        try {
+          done(null, JSON.parse(xhr.responseText));
+        } catch (err) {
+          done(true);
+        }
+      };
+      xhr.onerror = function () {
+        done(true);
+      };
+      xhr.send();
+    } catch (err) {
+      done(true);
+    }
   }
 
   function connectSocket() {
     if (state.socket) return;
-    let socket;
+    if (typeof WebSocket === "undefined") return;
+    var socket;
     try {
       socket = new WebSocket(SOCKET_URL);
     } catch (err) {
@@ -156,15 +227,16 @@
       return;
     }
     state.socket = socket;
-    state.hello = false;
     socket.addEventListener("message", function (event) {
-      let msg;
+      var msg;
       try {
         msg = JSON.parse(event.data);
       } catch (err) {
         return;
       }
-      onSocketMessage(msg);
+      try {
+        onSocketMessage(msg);
+      } catch (err) {}
     });
     socket.addEventListener("close", function () {
       cleanupSocket();
@@ -180,24 +252,20 @@
   function onSocketMessage(msg) {
     if (!msg || typeof msg !== "object") return;
     if (msg.op === 1) {
-      const interval = Number(msg.d && msg.d.heartbeat_interval);
-      const wait = Number.isFinite(interval) ? Math.max(5000, interval) : 30000;
+      var interval = Number(msg.d && msg.d.heartbeat_interval);
+      var wait = isFiniteNumber(interval) ? Math.max(5000, interval) : 30000;
       window.clearInterval(state.heartbeat);
       state.heartbeat = window.setInterval(function () {
         sendSocket({ op: 3 });
       }, wait);
       sendSocket({ op: 2, d: { subscribe_to_id: USER_ID } });
-      state.hello = true;
       state.reconnectWait = 1000;
       return;
     }
     if (msg.op !== 0) return;
     if (msg.t === "INIT_STATE" || msg.t === "PRESENCE_UPDATE") {
-      const presence = unwrapPresence(msg.d);
-      if (!presence) {
-        hideAll();
-        return;
-      }
+      var presence = unwrapPresence(msg.d);
+      if (!presence) return;
       applyPayload({ success: true, data: presence });
     }
   }
@@ -220,35 +288,48 @@
     window.clearInterval(state.heartbeat);
     state.heartbeat = 0;
     state.socket = null;
-    state.hello = false;
   }
 
   function scheduleReconnect() {
     window.clearTimeout(state.reconnect);
-    const wait = state.reconnectWait;
+    var wait = state.reconnectWait;
     state.reconnectWait = Math.min(30000, Math.round(state.reconnectWait * 1.8));
-    state.reconnect = window.setTimeout(connectSocket, wait);
+    state.reconnect = window.setTimeout(function () {
+      state.socket = null;
+      connectSocket();
+    }, wait);
   }
 
   function applyPayload(payload) {
-    if (!payload || payload.success !== true || !payload.data || typeof payload.data !== "object") {
-      hideAll();
-      return;
-    }
-    const parsed = parsePresence(payload.data);
-    if (!parsed) {
-      hideAll();
-      return;
-    }
-    state.hidden = false;
-    state.presence = parsed;
-    render(parsed);
+    try {
+      if (!payload || typeof payload !== "object") return;
+      if (payload.success !== true || !payload.data || typeof payload.data !== "object") {
+        if (isNotMonitored(payload) || payload.success === false) hideAll();
+        return;
+      }
+      var parsed = parsePresence(payload.data);
+      if (!parsed) {
+        hideAll();
+        return;
+      }
+      state.hidden = false;
+      state.presence = parsed;
+      render(parsed);
+    } catch (err) {}
+  }
+
+  function isNotMonitored(payload) {
+    return Boolean(
+      payload &&
+        payload.error &&
+        (payload.error.code === "user_not_monitored" || payload.error.code === "not_found")
+    );
   }
 
   function parsePresence(data) {
-    const status = STATUS_LABEL[data.discord_status] ? data.discord_status : "";
+    var status = STATUS_LABEL[data.discord_status] ? data.discord_status : "";
     if (!status) return null;
-    const activities = Array.isArray(data.activities) ? data.activities : [];
+    var activities = Array.isArray(data.activities) ? data.activities : [];
     return {
       status: status,
       custom: parseCustom(activities),
@@ -258,11 +339,11 @@
   }
 
   function parseCustom(activities) {
-    for (let i = 0; i < activities.length; i += 1) {
-      const item = activities[i];
+    for (var i = 0; i < activities.length; i += 1) {
+      var item = activities[i];
       if (!item || item.type !== 4) continue;
-      const text = cleanText(item.state, 80);
-      const emoji = parseEmoji(item.emoji);
+      var text = cleanText(item.state, 80);
+      var emoji = parseEmoji(item.emoji);
       if (!text && !emoji) return null;
       return { text: text, emoji: emoji };
     }
@@ -271,11 +352,11 @@
 
   function parseEmoji(emoji) {
     if (!emoji || typeof emoji !== "object") return null;
-    const name = cleanText(emoji.name, 32);
-    const id = typeof emoji.id === "string" && /^\d{5,32}$/.test(emoji.id) ? emoji.id : "";
+    var name = cleanText(emoji.name, 32);
+    var id = typeof emoji.id === "string" && /^\d{5,32}$/.test(emoji.id) ? emoji.id : "";
     if (id) {
-      const ext = emoji.animated ? "gif" : "png";
-      const src = safeImageUrl("https://cdn.discordapp.com/emojis/" + id + "." + ext);
+      var ext = emoji.animated ? "gif" : "png";
+      var src = safeImageUrl("https://cdn.discordapp.com/emojis/" + id + "." + ext);
       if (src) return { src: src, name: name || "emoji" };
     }
     if (name) return { text: name };
@@ -283,16 +364,18 @@
   }
 
   function parseGame(activities) {
-    for (let i = 0; i < activities.length; i += 1) {
-      const item = activities[i];
-      if (!item || item.type !== 0) continue;
-      const name = cleanText(item.name, 64);
+    for (var i = 0; i < activities.length; i += 1) {
+      var item = activities[i];
+      if (!item || Number(item.type) !== 0) continue;
+      var name = cleanText(item.name, 80);
       if (!name) continue;
-      const applicationId =
+      var applicationId =
         typeof item.application_id === "string" && /^\d{5,32}$/.test(item.application_id)
           ? item.application_id
-          : "";
-      const large = item.assets && typeof item.assets === "object" ? item.assets.large_image : "";
+          : typeof item.application_id === "number"
+            ? String(item.application_id)
+            : "";
+      var large = item.assets && typeof item.assets === "object" ? item.assets.large_image : "";
       return {
         name: name,
         details: cleanText(item.details, 80),
@@ -305,23 +388,49 @@
   }
 
   function parseSpotify(data) {
-    if (!data.listening_to_spotify || !data.spotify || typeof data.spotify !== "object") return null;
-    const track = data.spotify;
-    const song = cleanText(track.song, 80);
-    const artist = cleanText(track.artist, 80);
-    const trackId = typeof track.track_id === "string" && /^[A-Za-z0-9]{8,32}$/.test(track.track_id) ? track.track_id : "";
+    var track = data.spotify && typeof data.spotify === "object" ? data.spotify : null;
+    if (!track) {
+      var activities = Array.isArray(data.activities) ? data.activities : [];
+      for (var i = 0; i < activities.length; i += 1) {
+        var item = activities[i];
+        if (!item || Number(item.type) !== 2) continue;
+        track = {
+          song: item.details,
+          artist: item.state,
+          album: item.assets && item.assets.large_text,
+          track_id: item.sync_id,
+          album_art_url: spotifyArt(item.assets && item.assets.large_image),
+          timestamps: item.timestamps,
+        };
+        break;
+      }
+    }
+    if (!track) return null;
+    if (data.listening_to_spotify === false && !data.spotify) return null;
+    var song = cleanText(track.song, 80);
+    var artist = cleanText(track.artist, 80);
+    var trackId =
+      typeof track.track_id === "string" && /^[A-Za-z0-9]{8,32}$/.test(track.track_id) ? track.track_id : "";
     if (!song || !trackId) return null;
-    const start = timestamp(track.timestamps && track.timestamps.start);
-    const end = timestamp(track.timestamps && track.timestamps.end);
+    var start = timestamp(track.timestamps && track.timestamps.start);
+    var end = timestamp(track.timestamps && track.timestamps.end);
     return {
       song: song,
       artist: artist,
       album: cleanText(track.album, 80),
-      image: safeImageUrl(track.album_art_url),
+      image: safeImageUrl(track.album_art_url) || safeImageUrl(spotifyArt(track.album_art_url)),
       href: "https://open.spotify.com/track/" + trackId,
       start: start,
       end: end > start ? end : 0,
     };
+  }
+
+  function spotifyArt(value) {
+    if (typeof value !== "string") return "";
+    if (value.indexOf("spotify:") === 0) {
+      return "https://i.scdn.co/image/" + value.slice(8);
+    }
+    return value;
   }
 
   function resolveAsset(image, applicationId) {
@@ -337,15 +446,14 @@
 
   function safeImageUrl(raw) {
     if (typeof raw !== "string" || !raw) return "";
-    let url;
     try {
-      url = new URL(raw);
+      var url = new URL(raw);
+      if (url.protocol !== "https:") return "";
+      if (!IMAGE_HOSTS[url.hostname]) return "";
+      return url.href;
     } catch (err) {
       return "";
     }
-    if (url.protocol !== "https:") return "";
-    if (!IMAGE_HOSTS[url.hostname]) return "";
-    return url.href;
   }
 
   function cleanText(value, max) {
@@ -354,20 +462,24 @@
   }
 
   function timestamp(value) {
-    const num = Number(value);
-    if (!Number.isFinite(num) || num <= 0) return 0;
+    var num = Number(value);
+    if (!isFiniteNumber(num) || num <= 0) return 0;
     return num;
+  }
+
+  function isFiniteNumber(value) {
+    return typeof value === "number" && isFinite(value);
   }
 
   function hideAll() {
     state.hidden = true;
     state.presence = null;
-    ui.hero.hidden = true;
-    ui.discordDot.hidden = true;
-    ui.discordStack.hidden = true;
-    ui.spotifyStack.hidden = true;
-    ui.discordStack.replaceChildren();
-    ui.spotifyStack.replaceChildren();
+    setHidden(ui.hero, true);
+    setHidden(ui.discordDot, true);
+    setHidden(ui.discordStack, true);
+    setHidden(ui.spotifyStack, true);
+    clearNode(ui.discordStack);
+    clearNode(ui.spotifyStack);
     discordPage.classList.remove("has-presence");
     spotifyPage.classList.remove("has-presence");
     document.body.classList.remove("has-presence");
@@ -378,14 +490,14 @@
     discordPage.classList.add("has-presence");
     setDot(ui.heroDot, presence.status);
     setDot(ui.discordDot, presence.status);
-    ui.hero.hidden = false;
-    ui.discordDot.hidden = false;
-    ui.hero.dataset.status = presence.status;
+    setHidden(ui.hero, false);
+    setHidden(ui.discordDot, false);
+    ui.hero.setAttribute("data-status", presence.status);
     ui.heroText.textContent = heroLabel(presence);
     ui.hero.setAttribute("aria-label", "Discord " + STATUS_LABEL[presence.status]);
 
-    ui.discordStack.hidden = false;
-    ui.discordStack.replaceChildren();
+    setHidden(ui.discordStack, false);
+    clearNode(ui.discordStack);
     ui.discordStack.appendChild(statusRow(presence));
     if (presence.custom) ui.discordStack.appendChild(customRow(presence.custom));
     if (presence.game) ui.discordStack.appendChild(gameCard(presence.game));
@@ -393,17 +505,27 @@
     if (presence.status === "offline" && !presence.custom && !presence.game && !presence.spotify) {
       ui.discordStack.appendChild(quietOffline());
     }
+    reveal(ui.discordStack);
+    reveal(ui.hero);
 
-    ui.spotifyStack.replaceChildren();
+    clearNode(ui.spotifyStack);
     if (presence.spotify) {
       spotifyPage.classList.add("has-presence");
-      ui.spotifyStack.hidden = false;
+      setHidden(ui.spotifyStack, false);
       ui.spotifyStack.appendChild(spotifyCard(presence.spotify));
+      reveal(ui.spotifyStack);
     } else {
       spotifyPage.classList.remove("has-presence");
-      ui.spotifyStack.hidden = true;
+      setHidden(ui.spotifyStack, true);
     }
     tick();
+  }
+
+  function reveal(node) {
+    if (!node) return;
+    node.style.opacity = "1";
+    node.style.visibility = "visible";
+    node.style.transform = "none";
   }
 
   function heroLabel(presence) {
@@ -414,10 +536,10 @@
   }
 
   function statusRow(presence) {
-    const row = el("p", "presence-status");
-    const dot = el("i", "presence-dot");
+    var row = el("p", "presence-status");
+    var dot = el("i", "presence-dot");
     setDot(dot, presence.status);
-    const label = el("span", "presence-status-label");
+    var label = el("span", "presence-status-label");
     label.textContent = STATUS_LABEL[presence.status];
     row.appendChild(dot);
     row.appendChild(label);
@@ -425,23 +547,22 @@
   }
 
   function customRow(custom) {
-    const row = el("p", "presence-custom");
+    var row = el("p", "presence-custom");
     if (custom.emoji && custom.emoji.src) {
-      const img = document.createElement("img");
+      var img = document.createElement("img");
       img.className = "presence-emoji";
       img.src = custom.emoji.src;
       img.alt = "";
       img.width = 18;
       img.height = 18;
-      img.decoding = "async";
       row.appendChild(img);
     } else if (custom.emoji && custom.emoji.text) {
-      const mark = el("span", "presence-emoji-text");
+      var mark = el("span", "presence-emoji-text");
       mark.textContent = custom.emoji.text;
       row.appendChild(mark);
     }
     if (custom.text) {
-      const text = el("span", "presence-custom-text");
+      var text = el("span", "presence-custom-text");
       text.textContent = custom.text;
       row.appendChild(text);
     }
@@ -449,37 +570,21 @@
   }
 
   function gameCard(game) {
-    const card = el("div", "presence-card presence-game");
-    if (game.image) {
-      const img = document.createElement("img");
-      img.className = "presence-art";
-      img.src = game.image;
-      img.alt = "";
-      img.width = 56;
-      img.height = 56;
-      img.decoding = "async";
-      card.appendChild(img);
-    }
-    const meta = el("div", "presence-meta");
-    const kicker = el("p", "presence-kicker");
+    var card = el("div", "presence-card presence-game");
+    if (game.image) card.appendChild(art(game.image));
+    else card.className += " presence-no-art";
+    var meta = el("div", "presence-meta");
+    var kicker = el("p", "presence-kicker");
     kicker.textContent = "Playing";
-    const title = el("p", "presence-title");
+    var title = el("p", "presence-title");
     title.textContent = game.name;
     meta.appendChild(kicker);
     meta.appendChild(title);
-    if (game.details) {
-      const details = el("p", "presence-sub");
-      details.textContent = game.details;
-      meta.appendChild(details);
-    }
-    if (game.state) {
-      const line = el("p", "presence-sub");
-      line.textContent = game.state;
-      meta.appendChild(line);
-    }
+    if (game.details) meta.appendChild(sub(game.details));
+    if (game.state) meta.appendChild(sub(game.state));
     if (game.start) {
-      const elapsed = el("p", "presence-time");
-      elapsed.dataset.elapsed = String(game.start);
+      var elapsed = el("p", "presence-time");
+      elapsed.setAttribute("data-elapsed", String(game.start));
       elapsed.textContent = formatElapsed(Date.now() - game.start);
       meta.appendChild(elapsed);
     }
@@ -488,36 +593,24 @@
   }
 
   function spotifyCard(track) {
-    const card = document.createElement("a");
+    var card = document.createElement("a");
     card.className = "presence-card presence-spotify";
     card.href = track.href;
     card.target = "_blank";
     card.rel = "noopener noreferrer";
     card.setAttribute("aria-label", track.song + (track.artist ? " by " + track.artist : ""));
-    if (track.image) {
-      const img = document.createElement("img");
-      img.className = "presence-art";
-      img.src = track.image;
-      img.alt = "";
-      img.width = 56;
-      img.height = 56;
-      img.decoding = "async";
-      card.appendChild(img);
-    }
-    const meta = el("div", "presence-meta");
-    const kicker = el("p", "presence-kicker");
+    if (track.image) card.appendChild(art(track.image));
+    else card.className += " presence-no-art";
+    var meta = el("div", "presence-meta");
+    var kicker = el("p", "presence-kicker");
     kicker.textContent = "Listening on Spotify";
-    const title = el("p", "presence-title");
+    var title = el("p", "presence-title");
     title.textContent = track.song;
     meta.appendChild(kicker);
     meta.appendChild(title);
-    if (track.artist) {
-      const artist = el("p", "presence-sub");
-      artist.textContent = track.artist;
-      meta.appendChild(artist);
-    }
-    const bar = el("span", "presence-bar");
-    const fill = el("i", "presence-bar-fill");
+    if (track.artist) meta.appendChild(sub(track.artist));
+    var bar = el("span", "presence-bar");
+    var fill = el("i", "presence-bar-fill");
     bar.appendChild(fill);
     meta.appendChild(bar);
     card.appendChild(meta);
@@ -525,14 +618,30 @@
     return card;
   }
 
+  function art(src) {
+    var img = document.createElement("img");
+    img.className = "presence-art";
+    img.src = src;
+    img.alt = "";
+    img.width = 56;
+    img.height = 56;
+    return img;
+  }
+
+  function sub(text) {
+    var node = el("p", "presence-sub");
+    node.textContent = text;
+    return node;
+  }
+
   function quietOffline() {
-    const note = el("p", "presence-offline");
+    var note = el("p", "presence-offline");
     note.textContent = "Offline";
     return note;
   }
 
   function setDot(node, status) {
-    node.dataset.status = status;
+    node.setAttribute("data-status", status);
   }
 
   function startTicker() {
@@ -542,26 +651,26 @@
 
   function tick() {
     if (state.hidden || !state.presence) return;
-    const now = Date.now();
-    document.querySelectorAll("[data-elapsed]").forEach(function (node) {
-      const start = Number(node.dataset.elapsed);
+    var now = Date.now();
+    each(document.querySelectorAll("[data-elapsed]"), function (node) {
+      var start = Number(node.getAttribute("data-elapsed"));
       if (start) node.textContent = formatElapsed(now - start);
     });
-    document.querySelectorAll(".presence-spotify").forEach(function (card) {
-      const track = card._spotify;
-      const fill = card.querySelector(".presence-bar-fill");
+    each(document.querySelectorAll(".presence-spotify"), function (card) {
+      var track = card._spotify;
+      var fill = card.querySelector(".presence-bar-fill");
       if (!track || !fill || !track.start || !track.end) return;
-      const span = track.end - track.start;
-      const p = Math.max(0, Math.min(1, (now - track.start) / span));
+      var span = track.end - track.start;
+      var p = Math.max(0, Math.min(1, (now - track.start) / span));
       fill.style.transform = "scaleX(" + p.toFixed(4) + ")";
     });
   }
 
   function formatElapsed(ms) {
-    const total = Math.max(0, Math.floor(ms / 1000));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const seconds = total % 60;
+    var total = Math.max(0, Math.floor(ms / 1000));
+    var hours = Math.floor(total / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
     if (hours) return hours + ":" + pad(minutes) + ":" + pad(seconds) + " elapsed";
     return minutes + ":" + pad(seconds) + " elapsed";
   }
@@ -570,8 +679,28 @@
     return value < 10 ? "0" + value : String(value);
   }
 
+  function setHidden(node, hidden) {
+    if (!node) return;
+    node.hidden = hidden;
+    if (hidden) node.setAttribute("hidden", "");
+    else node.removeAttribute("hidden");
+  }
+
+  function clearNode(node) {
+    if (!node) return;
+    if (node.replaceChildren) {
+      node.replaceChildren();
+      return;
+    }
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function each(list, fn) {
+    for (var i = 0; i < list.length; i += 1) fn(list[i], i);
+  }
+
   function el(tag, className) {
-    const node = document.createElement(tag);
+    var node = document.createElement(tag);
     if (className) node.className = className;
     return node;
   }
