@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; manifest-src 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#010103" />
+    <meta name="color-scheme" content="dark light" />
+    <title>2026 · f3osi</title>
+    <meta name="description" content="A 2026 timeline from f3osi." />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../favicon.svg" />
+    <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css?v=20261229s" />
+    <script src="theme.js?v=20261229s"></script>
+  </head>
+  <body>
+    <a class="skip" href="#timeline">Skip to timeline</a>
+    <div class="aurora" id="aurora" aria-hidden="true">
+      <div class="aurora-layer is-a"></div>
+      <div class="aurora-layer is-b"></div>
+    </div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="mast">
+      <a class="logo" href="/">
+        <span class="mark" aria-hidden="true"></span>
+        <span>f3osi</span>
+      </a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to white theme">
+        <span class="theme-icon" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero" id="hero">
+        <p class="hero-kicker">Timeline</p>
+        <h1 class="hero-year" aria-label="2026">
+          <span>2</span><span>0</span><span>2</span><span>6</span>
+        </h1>
+        <p class="hero-range">July — December</p>
+        <a class="hero-cue" href="#timeline">
+          <span>Scroll</span>
+          <i aria-hidden="true"></i>
+        </a>
+      </section>
+
+      <section class="timeline" id="timeline" aria-label="2026 timeline">
+        <div class="rail" id="rail" aria-hidden="true">
+          <i class="rail-track"></i>
+          <i class="rail-fill" id="rail-fill"></i>
+          <i class="rail-dot" id="rail-dot"></i>
+        </div>
+        <ol class="entries" id="entries"></ol>
+      </section>
+
+      <section class="finale" id="finale" aria-label="Year totals"></section>
+    </main>
+
+    <div class="lightbox" id="lightbox" hidden>
+      <button class="lightbox-close" id="lightbox-close" type="button">Close</button>
+      <img id="lightbox-img" alt="" />
+    </div>
+
+    <noscript>
+      <p class="noscript">This timeline needs JavaScript.</p>
+    </noscript>
+
+    <script src="../vendor/gsap/gsap.min.js?v=20261229s" defer></script>
+    <script src="../vendor/gsap/ScrollTrigger.min.js?v=20261229s" defer></script>
+    <script src="timeline.js?v=20261229s" defer></script>
+  </body>
+</html>

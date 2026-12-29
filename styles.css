@@ -682,6 +682,20 @@ html[data-theme="light"] .pill-nav a[aria-current="true"] {
   letter-spacing: 0.04em;
 }
 
+.timeline-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  transition: color 0.3s var(--ease);
+}
+
+.timeline-link:hover,
+.timeline-link:focus-visible {
+  color: var(--ice);
+}
+
 .theme-toggle {
   width: 40px;
   height: 40px;
