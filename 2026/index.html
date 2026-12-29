@@ -8,72 +8,75 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; manifest-src 'none'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <meta name="theme-color" content="#010103" />
+    <meta name="theme-color" content="#1c1814" />
     <meta name="color-scheme" content="dark light" />
     <title>2026 · f3osi</title>
-    <meta name="description" content="A 2026 timeline from f3osi." />
+    <meta name="description" content="A 2026 wall of photos from f3osi." />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../favicon.svg" />
-    <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=20261229u" />
-    <script src="theme.js?v=20261229u"></script>
+    <link rel="preload" href="fonts/caveat.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css?v=20261229c50b" />
+    <script src="theme.js?v=20261229c50b"></script>
   </head>
-  <body>
-    <a class="skip" href="#story">Skip to timeline</a>
-    <div class="aurora" id="aurora" aria-hidden="true">
-      <div class="aurora-layer is-a"></div>
-      <div class="aurora-layer is-b"></div>
+  <body class="is-loading">
+    <a class="skip" href="#wall">Skip to photos</a>
+
+    <div class="preloader" id="preloader" aria-hidden="true">
+      <div class="flash" id="flash"></div>
+      <figure class="develop">
+        <span class="develop-photo" id="develop-photo"></span>
+        <span class="develop-caption">developing</span>
+      </figure>
     </div>
-    <div class="grain" aria-hidden="true"></div>
+
+    <div class="wall-light" aria-hidden="true"></div>
+    <div class="wall-grain" aria-hidden="true"></div>
+    <div class="wall-vignette" aria-hidden="true"></div>
+    <div class="lamp" id="lamp" aria-hidden="true"></div>
+    <canvas class="dust" id="dust" aria-hidden="true"></canvas>
 
     <header class="mast">
-      <a class="logo" href="/">
-        <span class="mark" aria-hidden="true"></span>
-        <span>f3osi</span>
-      </a>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to white theme">
+      <a class="logo" href="/">f3osi</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light wall">
         <span class="theme-icon" aria-hidden="true"></span>
       </button>
     </header>
 
-    <aside class="progress" aria-hidden="true">
-      <i class="progress-track"></i>
-      <i class="progress-fill" id="progress-fill"></i>
-      <span class="progress-month" id="progress-month">July</span>
-    </aside>
-
     <main>
-      <section class="hero" id="hero">
-        <p class="hero-kicker">a year in 106</p>
-        <h1 class="hero-year" aria-label="2026">
-          <span class="hero-mask"><span>2</span></span>
-          <span class="hero-mask"><span>0</span></span>
-          <span class="hero-mask"><span>2</span></span>
-          <span class="hero-mask"><span>6</span></span>
-        </h1>
-        <p class="hero-range">July — December</p>
-        <a class="hero-cue" href="#story">
-          <span>Scroll</span>
-          <i aria-hidden="true"></i>
-        </a>
+      <section class="hero" id="hero" aria-label="f3osi 2026">
+        <div class="pile" id="pile" aria-hidden="true"></div>
+        <svg class="hero-write" viewBox="0 0 720 150" role="img" aria-label="f3osi · 2026">
+          <text class="hero-stroke" x="50%" y="108" text-anchor="middle">f3osi · 2026</text>
+          <text class="hero-fill" x="50%" y="108" text-anchor="middle">f3osi · 2026</text>
+        </svg>
+        <p class="hero-note">july — december</p>
+        <a class="hero-cue" href="#wall">scroll the wall</a>
       </section>
 
-      <div class="story" id="story"></div>
+      <div class="wall" id="wall"></div>
 
-      <section class="ending" id="ending" aria-label="see u in 2027 🤍"></section>
+      <section class="ending" id="ending" aria-label="see u in 2027 🤍">
+        <div class="gather" id="gather" aria-hidden="true"></div>
+        <div class="ending-note" id="ending-note">
+          <svg class="ending-write" viewBox="0 0 640 120" role="img" aria-label="see u in 2027 🤍">
+            <text class="ending-stroke" x="50%" y="78" text-anchor="middle">see u in 2027 🤍</text>
+            <text class="ending-fill" x="50%" y="78" text-anchor="middle">see u in 2027 🤍</text>
+          </svg>
+        </div>
+      </section>
     </main>
 
     <div class="lightbox" id="lightbox" hidden>
       <button class="lightbox-close" id="lightbox-close" type="button">Close</button>
-      <img id="lightbox-img" alt="" />
+      <div class="lightbox-stage" id="lightbox-stage"></div>
     </div>
 
     <noscript>
-      <p class="noscript">This timeline needs JavaScript.</p>
+      <p class="noscript">This wall needs JavaScript.</p>
     </noscript>
 
-    <script src="../vendor/gsap/gsap.min.js?v=20261229u" defer></script>
-    <script src="../vendor/gsap/ScrollTrigger.min.js?v=20261229u" defer></script>
-    <script src="timeline.js?v=20261229u" defer></script>
+    <script src="../vendor/gsap/gsap.min.js?v=20261229c50b" defer></script>
+    <script src="../vendor/gsap/ScrollTrigger.min.js?v=20261229c50b" defer></script>
+    <script src="timeline.js?v=20261229c50b" defer></script>
   </body>
 </html>

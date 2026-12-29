@@ -1,35 +1,28 @@
 (function () {
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  var ICONS = {
-    video: ["M4 8.5h9.5A1.5 1.5 0 0 1 15 10v6a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16v-6A1.5 1.5 0 0 1 4 8.5Z", "m15 11.2 5-2.4v8.4l-5-2.4"],
-    movie: ["M4 7.5h16v11H4z", "M4 7.5 7 4.5h3L7 7.5", "M10 7.5 13 4.5h3l-3 3", "M16 7.5 19 4.5"],
-    anime: ["M5 6.5h14v11H5z", "m10 9.5 5 2.5-5 2.5z"],
-    gartic: ["M4 16.5 14.5 6l3.5 3.5L7.5 20H4z", "m13.2 7.3 3.5 3.5"],
-    voice: ["M5 13a7 7 0 0 1 14 0", "M5 13v3.5A1.5 1.5 0 0 0 6.5 18H8v-5H6.5A1.5 1.5 0 0 0 5 14.5", "M19 13v3.5a1.5 1.5 0 0 1-1.5 1.5H16v-5h1.5A1.5 1.5 0 0 1 19 14.5", "M9 19.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5"],
-    roblox: ["M12 3.5 20 8v8l-8 4.5L4 16V8z", "M12 12.5 20 8", "M12 12.5 4 8", "M12 12.5V21"],
-    trophy: ["M8 4.5h8v4.2a4 4 0 0 1-8 0z", "M8 6.5H5.5A2.5 2.5 0 0 0 8 10", "M16 6.5h2.5A2.5 2.5 0 0 1 16 10", "M12 12.7V16", "M8.5 19.5h7", "M10 16h4v3.5h-4z"],
-    football: ["M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Z", "m12 8 2.4 1.7-.9 2.8h-3l-.9-2.8z", "M12 8V4.8", "m14.4 9.7 3.2-1.4", "m13.5 12.5 2.2 2.8", "m10.5 12.5-2.2 2.8", "M9.6 9.7 6.4 8.3"],
-    stream: ["M4 12a8 8 0 0 1 8-8", "M4 12a8 8 0 0 0 8 8", "M8 12a4 4 0 0 1 4-4", "M8 12a4 4 0 0 0 4 4", "M12 12h.01"],
-    house: ["m4 11 8-6.5 8 6.5", "M6.5 10.5V19h11v-8.5", "M10 19v-5h4v5"],
-    rocket: ["M5.2 15.2c1.4-3.6 4.2-6.6 8.4-8.6 1.6 2.2 2.4 4.6 2.2 7.2-2.8.4-5.4-.2-7.4-1.6", "M8.2 16.4 6 19.2", "M14.8 8.2c1.6-.2 3.2.4 4.4 1.6", "M16.6 12.4a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6Z", "M7.4 13.6c-1.5.2-2.8 1-3.6 2.2 1.4.2 2.6-.2 3.6-1.1"],
-    music: ["M9 18.2a2.2 2.2 0 1 1-2.2-2.2", "M9 16V6.4l9-1.8v9.2", "M18 13.8a2.2 2.2 0 1 1-2.2-2.2"],
-  };
-  var SVG = "http://www.w3.org/2000/svg";
+  var SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var TAPES = ["#e7d3a1", "#d7c4b0", "#c9d7c2", "#e4c3c0", "#d5d0e4", "#cfe0ea"];
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var story = document.getElementById("story");
-  var ending = document.getElementById("ending");
-  var progressFill = document.getElementById("progress-fill");
-  var progressMonth = document.getElementById("progress-month");
+  var wall = document.getElementById("wall");
+  var pile = document.getElementById("pile");
+  var gather = document.getElementById("gather");
+  var endingNote = document.getElementById("ending-note");
   var themeToggle = document.getElementById("theme-toggle");
   var lightbox = document.getElementById("lightbox");
-  var lightboxImg = document.getElementById("lightbox-img");
+  var lightboxStage = document.getElementById("lightbox-stage");
   var lightboxClose = document.getElementById("lightbox-close");
-  var auroraLayers = document.querySelectorAll(".aurora-layer");
+  var preloader = document.getElementById("preloader");
+  var flash = document.getElementById("flash");
+  var developPhoto = document.getElementById("develop-photo");
+  var lamp = document.getElementById("lamp");
+  var dust = document.getElementById("dust");
   var lastFocus = null;
   var touchY = 0;
-  var auroraFlip = false;
-  var chapters = [];
+  var entriesCache = [];
+  var light = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.18 };
+  var tilt = { x: 0, y: 0 };
+  var raf = 0;
+  var drag = null;
 
   function safeText(value, max) {
     if (typeof value !== "string") return "";
@@ -52,455 +45,880 @@
     return text;
   }
 
-  function safePalette(value) {
-    if (!Array.isArray(value) || value.length < 3) return null;
-    var out = [];
-    for (var i = 0; i < 4 && i < value.length; i++) {
-      var c = value[i];
-      if (!Array.isArray(c) || c.length < 3) return null;
-      out.push([
-        Math.max(0, Math.min(255, Number(c[0]) || 0)),
-        Math.max(0, Math.min(255, Number(c[1]) || 0)),
-        Math.max(0, Math.min(255, Number(c[2]) || 0)),
-      ]);
+  function hash(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
-    return out;
+    return h >>> 0;
   }
 
-  function icon(name) {
-    var svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.classList.add("icon");
-    var paths = ICONS[name] || ICONS.voice;
-    for (var i = 0; i < paths.length; i++) {
-      var path = document.createElementNS(SVG, "path");
-      path.setAttribute("d", paths[i]);
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "currentColor");
-      path.setAttribute("stroke-width", "1.6");
-      path.setAttribute("stroke-linecap", "round");
-      path.setAttribute("stroke-linejoin", "round");
-      svg.appendChild(path);
-    }
-    return svg;
+  function unit(seed) {
+    var x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
   }
 
-  function parseCall(value) {
-    if (typeof value !== "string") return 0;
-    var parts = value.split(":");
-    if (parts.length < 2 || parts.length > 3) return 0;
-    var seconds = 0;
-    for (var i = 0; i < parts.length; i++) {
-      if (!/^\d+$/.test(parts[i])) return 0;
-      seconds = seconds * 60 + Number(parts[i]);
-    }
-    return seconds;
+  function joinNames(people) {
+    if (!people.length) return "";
+    if (people.length === 1) return people[0];
+    if (people.length === 2) return people[0] + " & " + people[1];
+    return people.slice(0, -1).join(", ") + " & " + people[people.length - 1];
   }
 
-  function formatCall(total, hours) {
-    var h = Math.floor(total / 3600);
-    var m = Math.floor((total % 3600) / 60);
-    var s = total % 60;
-    var mm = m < 10 && (hours || h) ? "0" + m : String(m);
-    var ss = s < 10 ? "0" + s : String(s);
-    if (hours || h) return h + ":" + mm + ":" + ss;
-    return m + ":" + ss;
+  function activityLabel(entry) {
+    var activity = (entry.activity || "").toLowerCase();
+    if (!activity) return "";
+    if (activity.indexOf("voice") === 0) return "voice call";
+    return activity;
   }
 
-  function weekday(iso) {
-    var date = new Date(iso + "T12:00:00");
-    if (isNaN(date.getTime())) return "";
-    return WEEKDAYS[date.getDay()];
+  function noteFor(entry) {
+    var bits = [];
+    var activity = activityLabel(entry);
+    if (activity && activity !== "voice call") bits.push(activity);
+    if (entry.callTime) bits.push(entry.callTime + " on call");
+    return bits.join(" · ");
   }
 
-  function setAurora(palette) {
-    if (!palette) return;
-    var next = auroraFlip ? auroraLayers[1] : auroraLayers[0];
-    var prev = auroraFlip ? auroraLayers[0] : auroraLayers[1];
-    auroraFlip = !auroraFlip;
-    next.style.setProperty("--a1", "rgb(" + palette[0].join(",") + ")");
-    next.style.setProperty("--a2", "rgb(" + palette[1].join(",") + ")");
-    next.style.setProperty("--a3", "rgb(" + (palette[2] || palette[1]).join(",") + ")");
-    next.classList.add("is-on");
-    if (prev) prev.classList.remove("is-on");
+  function glowOf(entry) {
+    var color = entry.palette && entry.palette[0];
+    if (!color) return "#d8c4a4";
+    return "rgb(" + color[0] + "," + color[1] + "," + color[2] + ")";
   }
 
-  function addMonth(monthIndex) {
-    var section = document.createElement("section");
-    section.className = "month";
-    section.dataset.month = MONTHS[monthIndex];
-    var name = document.createElement("h2");
-    name.className = "month-name";
-    name.setAttribute("aria-label", MONTHS[monthIndex]);
-    var word = MONTHS[monthIndex];
-    for (var i = 0; i < word.length; i++) {
-      var glyph = document.createElement("span");
-      glyph.setAttribute("aria-hidden", "true");
-      glyph.textContent = word.charAt(i);
-      name.appendChild(glyph);
-    }
-    section.appendChild(name);
-    story.appendChild(section);
-  }
-
-  function addChapter(entry) {
-    var chapter = document.createElement("article");
-    chapter.className = "chapter";
-    chapter.dataset.month = MONTHS[Number(entry.date.slice(5, 7)) - 1];
-    var stage = document.createElement("div");
-    stage.className = "chapter-stage";
-
-    var figure = document.createElement("figure");
-    figure.className = entry.crop ? "shot is-crop" : "shot";
-    if (entry.crop) {
-      var back = document.createElement("img");
-      back.className = "shot-back";
-      back.src = entry.img;
-      back.alt = "";
-      back.setAttribute("aria-hidden", "true");
-      figure.appendChild(back);
-    }
-    var open = document.createElement("button");
-    open.className = "shot-open";
-    open.type = "button";
-    open.setAttribute("aria-label", "Open screenshot");
+  function makePhoto(entry, eager) {
+    var photo = document.createElement("span");
+    photo.className = entry.crop ? "photo is-crop" : "photo";
+    photo.style.setProperty("--ratio", entry.width + " / " + entry.height);
     var img = document.createElement("img");
-    img.className = "shot-img";
     img.src = entry.img;
     if (entry.srcset) {
       img.srcset = entry.srcset;
-      img.sizes = entry.crop ? "(max-width: 899px) 86vw, 42vw" : "(max-width: 899px) 92vw, 58vw";
+      img.sizes = entry.crop ? "(max-width: 719px) 42vw, 240px" : "(max-width: 719px) 70vw, 260px";
     }
-    img.alt = entry.activity + " on " + entry.date;
+    img.alt = "";
     img.width = entry.width;
     img.height = entry.height;
-    img.loading = "lazy";
+    img.loading = eager ? "eager" : "lazy";
     img.decoding = "async";
-    if (entry.crop) {
-      img.style.width = entry.width + "px";
-      img.style.maxWidth = "100%";
+    photo.appendChild(img);
+    return photo;
+  }
+
+  function makeCaption(entry) {
+    var caption = document.createElement("span");
+    caption.className = "caption";
+    var date = document.createElement("span");
+    date.className = "date";
+    date.textContent = String(Number(entry.date.slice(8, 10))) + " " + SHORT[Number(entry.date.slice(5, 7)) - 1];
+    caption.appendChild(date);
+    var names = joinNames(entry.people);
+    if (names) {
+      var nameEl = document.createElement("span");
+      nameEl.className = "names";
+      nameEl.textContent = names;
+      caption.appendChild(nameEl);
     }
-    open.appendChild(img);
-    open.addEventListener("click", function () { openLightbox(entry, open); });
-    figure.appendChild(open);
-    stage.appendChild(figure);
-
-    var copy = document.createElement("div");
-    copy.className = "copy";
-
-    var activity = document.createElement("div");
-    activity.className = "activity";
-    activity.appendChild(icon(entry.icon));
-    var title = document.createElement("h2");
-    title.textContent = entry.activity;
-    activity.appendChild(title);
-    if (entry.live) {
-      var live = document.createElement("span");
-      live.className = "live";
-      var pulse = document.createElement("i");
-      pulse.setAttribute("aria-hidden", "true");
-      live.appendChild(pulse);
-      live.appendChild(document.createTextNode("Live"));
-      activity.appendChild(live);
+    var note = noteFor(entry);
+    if (note) {
+      var noteEl = document.createElement("span");
+      noteEl.className = "note";
+      noteEl.textContent = note;
+      caption.appendChild(noteEl);
     }
-    copy.appendChild(activity);
-
-    var day = document.createElement("p");
-    day.className = "day";
-    day.textContent = String(Number(entry.date.slice(8, 10)));
-    copy.appendChild(day);
-
-    var when = document.createElement("p");
-    when.className = "when";
-    when.textContent = MONTHS[Number(entry.date.slice(5, 7)) - 1] + " · " + weekday(entry.date);
-    copy.appendChild(when);
-
-    var clock = document.createElement("p");
-    clock.className = "clock";
-    clock.textContent = entry.time;
-    copy.appendChild(clock);
-
-    if (entry.callTime) {
-      var call = document.createElement("p");
-      call.className = "call";
-      var callLabel = document.createElement("span");
-      callLabel.className = "call-label";
-      callLabel.textContent = "Call time";
-      var callValue = document.createElement("span");
-      callValue.className = "call-value";
-      callValue.dataset.seconds = String(parseCall(entry.callTime));
-      callValue.dataset.hours = parseCall(entry.callTime) >= 3600 ? "1" : "0";
-      callValue.textContent = formatCall(0, callValue.dataset.hours === "1");
-      call.appendChild(callLabel);
-      call.appendChild(callValue);
-      copy.appendChild(call);
-    }
-
     if (entry.nowPlaying) {
-      var song = document.createElement("p");
-      song.className = "song";
-      var songLabel = document.createElement("span");
-      songLabel.className = "song-label";
-      songLabel.textContent = "Playing";
-      var songName = document.createElement("span");
-      songName.className = "song-name";
-      songName.textContent = entry.nowPlaying;
-      song.appendChild(songLabel);
-      song.appendChild(songName);
-      copy.appendChild(song);
+      var song = document.createElement("span");
+      song.className = "note";
+      song.textContent = entry.nowPlaying;
+      caption.appendChild(song);
     }
-
-    var people = document.createElement("ul");
-    people.className = "people";
-    for (var p = 0; p < entry.people.length; p++) {
-      var item = document.createElement("li");
-      var chip = document.createElement("span");
-      chip.className = "chip";
-      chip.dataset.person = entry.people[p];
-      var avatar = document.createElement("span");
-      avatar.className = "avatar";
-      avatar.setAttribute("aria-hidden", "true");
-      avatar.textContent = entry.people[p].charAt(0);
-      var name = document.createElement("span");
-      name.className = "chip-name";
-      name.textContent = entry.people[p];
-      chip.appendChild(avatar);
-      chip.appendChild(name);
-      item.appendChild(chip);
-      people.appendChild(item);
-    }
-    copy.appendChild(people);
-    stage.appendChild(copy);
-    chapter.appendChild(stage);
-    story.appendChild(chapter);
-    chapters.push({ chapter: chapter, stage: stage, entry: entry, counted: false });
+    return caption;
   }
 
-  function renderEnding() {
-    ending.textContent = "";
-    var line = document.createElement("p");
-    line.className = "ending-line";
-    line.setAttribute("aria-label", "see u in 2027 🤍");
-    var phrase = "see u in 2027 ";
-    for (var i = 0; i < phrase.length; i++) {
-      var glyph = document.createElement("span");
-      glyph.setAttribute("aria-hidden", "true");
-      glyph.textContent = phrase.charAt(i) === " " ? "\u00a0" : phrase.charAt(i);
-      line.appendChild(glyph);
-    }
-    var heart = document.createElement("span");
-    heart.className = "ending-heart";
-    heart.setAttribute("aria-hidden", "true");
-    var svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    var path = document.createElementNS(SVG, "path");
-    path.setAttribute("d", "M12 20.2S4.6 15.4 4.6 10.2A3.9 3.9 0 0 1 12 8.1a3.9 3.9 0 0 1 7.4 2.1c0 5.2-7.4 10-7.4 10Z");
-    svg.appendChild(path);
-    heart.appendChild(svg);
-    line.appendChild(heart);
-    ending.appendChild(line);
-  }
-
-  function countCall(node) {
-    var value = node.querySelector(".call-value");
-    if (!value || node.dataset.counted === "1") return;
-    node.dataset.counted = "1";
-    var target = Number(value.dataset.seconds) || 0;
-    var hours = value.dataset.hours === "1";
-    if (reduceMotion || !window.gsap) {
-      value.textContent = formatCall(target, hours);
-      return;
-    }
-    var state = { n: 0 };
-    window.gsap.to(state, {
-      n: target,
-      duration: 1.15,
-      ease: "power3.out",
-      onUpdate: function () { value.textContent = formatCall(Math.round(state.n), hours); },
-      onComplete: function () { value.textContent = formatCall(target, hours); },
-    });
-  }
-
-  function updateProgress() {
-    var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    var draw = Math.max(0, Math.min(1, window.scrollY / max));
-    if (progressFill) progressFill.style.setProperty("--draw", String(draw));
-    var current = "July";
-    var nodes = document.querySelectorAll("[data-month]");
-    var mid = window.innerHeight * 0.45;
-    for (var i = 0; i < nodes.length; i++) {
-      var rect = nodes[i].getBoundingClientRect();
-      if (rect.top <= mid) current = nodes[i].dataset.month || current;
-    }
-    if (progressMonth) progressMonth.textContent = current;
-    for (var c = 0; c < chapters.length; c++) {
-      var box = chapters[c].stage.getBoundingClientRect();
-      if (box.top < window.innerHeight * 0.72 && box.bottom > window.innerHeight * 0.28) {
-        setAurora(chapters[c].entry.palette);
-        countCall(chapters[c].chapter);
-        break;
-      }
+  function decorate(polaroid, seed) {
+    var usePin = unit(seed + 3) > 0.58;
+    if (usePin) {
+      var pin = document.createElement("i");
+      pin.className = "pin";
+      pin.setAttribute("aria-hidden", "true");
+      polaroid.appendChild(pin);
+    } else {
+      var tape = document.createElement("i");
+      tape.className = "tape";
+      tape.setAttribute("aria-hidden", "true");
+      tape.style.setProperty("--tape", TAPES[seed % TAPES.length]);
+      tape.style.setProperty("--tape-rot", (unit(seed + 5) * 22 - 11).toFixed(2) + "deg");
+      var place = seed % 3;
+      tape.classList.add(place === 1 ? "tape-left" : place === 2 ? "tape-right" : "tape-mid");
+      polaroid.appendChild(tape);
     }
   }
 
-  function animate() {
-    var gsap = window.gsap;
-    if (!gsap || reduceMotion) {
-      var calls = document.querySelectorAll(".call-value");
-      for (var i = 0; i < calls.length; i++) {
-        calls[i].textContent = formatCall(Number(calls[i].dataset.seconds) || 0, calls[i].dataset.hours === "1");
-      }
-      return;
-    }
-    if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger);
-
-    gsap.from(".hero-kicker, .hero-range, .hero-cue", {
-      y: 16,
-      opacity: 0,
-      duration: 0.9,
-      stagger: 0.08,
-      delay: 0.15,
-      ease: "power3.out",
-    });
-    gsap.from(".hero-mask span", {
-      yPercent: 110,
-      opacity: 0,
-      filter: "blur(12px)",
-      duration: 1.15,
-      stagger: 0.08,
-      ease: "power4.out",
-    });
-
-    var months = document.querySelectorAll(".month");
-    for (var m = 0; m < months.length; m++) {
-      gsap.from(months[m].querySelectorAll(".month-name span"), {
-        y: 56,
-        opacity: 0,
-        duration: 0.95,
-        stagger: 0.045,
-        ease: "power4.out",
-        scrollTrigger: { trigger: months[m], start: "top 68%" },
-      });
-    }
-
-    for (var c = 0; c < chapters.length; c++) {
-      (function (item) {
-        var shot = item.stage.querySelector(".shot");
-        var bits = item.stage.querySelectorAll(".activity, .day, .when, .clock, .call, .song, .people");
-        var tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: item.chapter,
-            start: "top top",
-            end: "+=120%",
-            pin: item.stage,
-            scrub: 0.7,
-            anticipatePin: 1,
-          },
-        });
-        tl.fromTo(shot, { scale: 0.78, y: 28 }, { scale: 1, y: 0, ease: "none", duration: 0.55 }, 0);
-        tl.fromTo(bits, { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.06, ease: "none", duration: 0.4 }, 0.42);
-      })(chapters[c]);
-    }
-
-    gsap.from(".ending-line span", {
-      y: 36,
-      opacity: 0,
-      duration: 0.8,
-      stagger: 0.04,
-      ease: "power4.out",
-      scrollTrigger: { trigger: ending, start: "top 70%" },
-    });
+  function scatterSeed(entry, index) {
+    var seed = hash(entry.date + entry.time + index);
+    var narrow = window.innerWidth < 720;
+    var rot = unit(seed) * (narrow ? 8 : 14) - (narrow ? 4 : 7);
+    var dx = unit(seed + 1) * (narrow ? 8 : 16) - (narrow ? 4 : 8);
+    var dy = unit(seed + 2) * (narrow ? 8 : 12) - (narrow ? 3 : 5);
+    var lift = narrow ? unit(seed + 7) * 14 : (index % 2) * 28 + unit(seed + 7) * 34;
+    var depth = narrow ? (unit(seed + 9) * 16 - 4) : (unit(seed + 9) * 42 - 12);
+    return { seed: seed, rot: rot, dx: dx, dy: dy, lift: lift, depth: depth };
   }
 
-  function normalize(raw) {
-    if (!raw || !Array.isArray(raw.entries)) return [];
-    var out = [];
-    var icons = { video: 1, movie: 1, anime: 1, gartic: 1, voice: 1, roblox: 1, trophy: 1, football: 1, stream: 1, house: 1, rocket: 1 };
-    for (var i = 0; i < raw.entries.length; i++) {
-      var item = raw.entries[i] || {};
-      var img = safeImg(item.img);
-      var date = safeText(item.date, 10);
-      var time = safeText(item.time, 5);
-      if (!img || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) continue;
-      var people = [];
-      if (Array.isArray(item.people)) {
-        for (var p = 0; p < item.people.length; p++) {
-          var name = safeText(item.people[p], 40);
-          if (name && people.indexOf(name) === -1) people.push(name);
+  function applyScatter(polaroid, scatter) {
+    polaroid.style.setProperty("--rot", scatter.rot.toFixed(2) + "deg");
+    polaroid.style.setProperty("--dx", scatter.dx.toFixed(1) + "px");
+    polaroid.style.setProperty("--dy", scatter.dy.toFixed(1) + "px");
+    polaroid.style.setProperty("--lift", scatter.lift.toFixed(1) + "px");
+    polaroid.style.setProperty("--depth", scatter.depth.toFixed(1) + "px");
+    polaroid.dataset.rot = scatter.rot.toFixed(2);
+    polaroid.dataset.seedRot = scatter.rot.toFixed(2);
+    polaroid.dataset.seedDx = scatter.dx.toFixed(1);
+    polaroid.dataset.seedDy = scatter.dy.toFixed(1);
+    polaroid.dataset.seedLift = scatter.lift.toFixed(1);
+  }
+
+  function makePolaroid(entry, index, interactive) {
+    var scatter = scatterSeed(entry, index);
+    var seed = scatter.seed;
+    var polaroid = document.createElement("figure");
+    polaroid.className = "polaroid";
+    polaroid.dataset.index = String(index);
+    polaroid.style.setProperty("--z", String(2 + (seed % 6)));
+    polaroid.style.setProperty("--delay", ((index % 4) * 40) + "ms");
+    polaroid.style.setProperty("--from-x", (index % 2 === 0 ? -42 : 46) + "vw");
+    polaroid.style.setProperty("--from-rot", (index % 2 === 0 ? -16 : 18) + "deg");
+    polaroid.style.setProperty("--glow", glowOf(entry));
+    applyScatter(polaroid, scatter);
+
+    var shadow = document.createElement("span");
+    shadow.className = "shadow";
+    shadow.setAttribute("aria-hidden", "true");
+    polaroid.appendChild(shadow);
+
+    var card = document.createElement(interactive ? "button" : "span");
+    card.className = "card";
+    card.style.setProperty("--glow", glowOf(entry));
+    if (interactive) {
+      card.type = "button";
+      card.setAttribute("aria-label", "Open photo from " + entry.date);
+      card.addEventListener("click", function (event) {
+        if (polaroid.dataset.dragged === "1") {
+          polaroid.dataset.dragged = "0";
+          event.preventDefault();
+          return;
         }
-      }
-      var width = Number(item.width) || 0;
-      var height = Number(item.height) || 0;
-      var iconName = safeText(item.icon, 16);
-      out.push({
-        date: date,
-        time: time,
-        img: img,
-        srcset: safeSrcset(item.srcset),
-        people: people,
-        callTime: typeof item.callTime === "string" && /^\d{1,3}:\d{2}(?::\d{2})?$/.test(item.callTime) ? item.callTime : "",
-        width: width > 0 && width < 4000 ? width : 800,
-        height: height > 0 && height < 4000 ? height : 450,
-        crop: item.crop === true,
-        activity: safeText(item.activity, 40) || "Moment",
-        icon: icons[iconName] ? iconName : "voice",
-        live: item.live === true,
-        nowPlaying: safeText(item.nowPlaying, 80),
-        palette: safePalette(item.palette),
+        openLightbox(entry, card);
       });
     }
-    return out;
+    card.appendChild(makePhoto(entry, index < 2));
+    var sheen = document.createElement("span");
+    sheen.className = "sheen";
+    sheen.setAttribute("aria-hidden", "true");
+    card.appendChild(sheen);
+    card.appendChild(makeCaption(entry));
+    polaroid.appendChild(card);
+    decorate(polaroid, seed);
+    polaroid._entry = entry;
+    if (interactive && !reduceMotion) polaroid.classList.add("is-waiting");
+    if (interactive) bindDrag(polaroid);
+    return polaroid;
   }
 
-  function render(list) {
-    story.textContent = "";
-    chapters = [];
-    var lastMonth = -1;
-    for (var i = 0; i < list.length; i++) {
-      var month = Number(list[i].date.slice(5, 7)) - 1;
-      if (month !== lastMonth) {
-        addMonth(month);
-        lastMonth = month;
-      }
-      addChapter(list[i]);
+  function makeBack(entry) {
+    var back = document.createElement("div");
+    back.className = "flip-face flip-back";
+    var date = document.createElement("span");
+    date.className = "date";
+    date.textContent = String(Number(entry.date.slice(8, 10))) + " " + SHORT[Number(entry.date.slice(5, 7)) - 1];
+    back.appendChild(date);
+    var names = document.createElement("span");
+    names.className = "names";
+    names.textContent = joinNames(entry.people);
+    back.appendChild(names);
+    var activity = document.createElement("span");
+    activity.className = "note";
+    activity.textContent = activityLabel(entry) || "photo";
+    back.appendChild(activity);
+    if (entry.callTime) {
+      var call = document.createElement("span");
+      call.className = "note";
+      call.textContent = entry.callTime + " on call";
+      back.appendChild(call);
     }
-    renderEnding();
-    if (list[0]) setAurora(list[0].palette);
-    animate();
-    updateProgress();
-    if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+    if (entry.nowPlaying) {
+      var song = document.createElement("span");
+      song.className = "note";
+      song.textContent = entry.nowPlaying;
+      back.appendChild(song);
+    }
+    return back;
   }
 
   function openLightbox(entry, opener) {
     lastFocus = opener;
-    lightboxImg.src = entry.img;
-    lightboxImg.alt = entry.activity + " on " + entry.date;
+    lightboxStage.textContent = "";
+    var flip = document.createElement("div");
+    flip.className = "flip";
+    var polaroid = makePolaroid(entry, 0, false);
+    polaroid.classList.add("flip-face");
+    polaroid.style.setProperty("--rot", "0deg");
+    polaroid.style.setProperty("--dx", "0px");
+    polaroid.style.setProperty("--dy", "0px");
+    polaroid.style.transform = "none";
+    var img = polaroid.querySelector("img");
+    if (img) {
+      img.alt = (activityLabel(entry) || "photo") + " on " + entry.date;
+      img.loading = "eager";
+    }
+    flip.appendChild(polaroid);
+    flip.appendChild(makeBack(entry));
+    lightboxStage.appendChild(flip);
     lightbox.hidden = false;
     document.body.classList.add("lightbox-open");
     lightboxClose.focus();
+    window.setTimeout(function () {
+      flip.classList.add("is-back");
+    }, reduceMotion ? 0 : 280);
   }
 
   function closeLightbox() {
     if (lightbox.hidden) return;
     lightbox.hidden = true;
-    lightboxImg.removeAttribute("src");
+    lightboxStage.textContent = "";
     document.body.classList.remove("lightbox-open");
-    if (lastFocus) lastFocus.focus();
+    if (lastFocus) lastFocus.focus({ preventScroll: true });
   }
 
-  function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-    themeToggle.setAttribute("aria-label", theme === "light" ? "Switch to black theme" : "Switch to white theme");
-    try { localStorage.setItem("f3osi-theme", theme); } catch (err) {}
+  function buildPile(entries) {
+    pile.textContent = "";
+    var picks = [0, 4, 8, 12, 16];
+    for (var i = 0; i < picks.length; i++) {
+      var entry = entries[picks[i]] || entries[i];
+      if (!entry) continue;
+      var polaroid = makePolaroid(entry, 40 + i, false);
+      var spread = (i - 2) * (window.innerWidth < 700 ? 10 : 18);
+      polaroid.style.setProperty("--rot", spread * 0.35 + "deg");
+      polaroid.style.marginLeft = ((window.innerWidth < 700 ? -80 : -130) + spread) + "px";
+      polaroid.style.zIndex = String(i + 1);
+      polaroid.dataset.spread = String(spread);
+      pile.appendChild(polaroid);
+    }
+  }
+
+  function buildGather(entries) {
+    gather.textContent = "";
+    var picks = [entries.length - 5, entries.length - 4, entries.length - 3, entries.length - 2, entries.length - 1];
+    for (var i = 0; i < picks.length; i++) {
+      var entry = entries[Math.max(0, picks[i])];
+      if (!entry) continue;
+      var polaroid = makePolaroid(entry, 80 + i, false);
+      polaroid.style.setProperty("--rot", ((i - 2) * 5) + "deg");
+      polaroid.style.zIndex = String(i + 1);
+      gather.appendChild(polaroid);
+    }
+  }
+
+  function drawDoodles(section) {
+    var old = section.querySelector(".doodles");
+    if (old) old.remove();
+    var cards = section.querySelectorAll(".scatter .polaroid");
+    if (cards.length < 2) return;
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "doodles");
+    svg.setAttribute("aria-hidden", "true");
+    var box = section.getBoundingClientRect();
+    svg.setAttribute("viewBox", "0 0 " + Math.round(box.width) + " " + Math.round(box.height));
+    for (var i = 0; i < cards.length - 1; i++) {
+      var a = cards[i].getBoundingClientRect();
+      var b = cards[i + 1].getBoundingClientRect();
+      var x1 = a.left + a.width * 0.72 - box.left;
+      var y1 = a.top + a.height * 0.18 - box.top;
+      var x2 = b.left + b.width * 0.28 - box.left;
+      var y2 = b.top + b.height * 0.16 - box.top;
+      var mx = (x1 + x2) / 2;
+      var my = Math.min(y1, y2) - 18;
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M" + x1.toFixed(1) + " " + y1.toFixed(1) + " Q " + mx.toFixed(1) + " " + my.toFixed(1) + " " + x2.toFixed(1) + " " + y2.toFixed(1));
+      svg.appendChild(path);
+      if (i % 3 === 0) {
+        var heart = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        var hx = mx;
+        var hy = my - 8;
+        heart.setAttribute("d", "M" + hx + " " + (hy + 6) + " c -8 -10 -18 2 0 12 c 18 -10 8 -22 0 -12");
+        svg.appendChild(heart);
+      } else if (i % 3 === 1) {
+        var star = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        star.setAttribute("points", (mx - 7) + "," + my + " " + mx + "," + (my - 8) + " " + (mx + 7) + "," + my + " " + (mx - 5) + "," + (my - 5) + " " + (mx + 5) + "," + (my - 5) + " " + (mx - 7) + "," + my);
+        svg.appendChild(star);
+      } else {
+        var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", mx.toFixed(1));
+        circle.setAttribute("cy", my.toFixed(1));
+        circle.setAttribute("r", "9");
+        svg.appendChild(circle);
+      }
+    }
+    section.appendChild(svg);
+  }
+
+  function render(entries) {
+    wall.textContent = "";
+    var current = "";
+    var scatter = null;
+    var section = null;
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var monthIndex = Number(entry.date.slice(5, 7)) - 1;
+      var monthName = MONTHS[monthIndex];
+      if (monthName !== current) {
+        current = monthName;
+        section = document.createElement("section");
+        section.className = "month";
+        section.dataset.month = monthName;
+        var label = document.createElement("div");
+        label.className = "month-note";
+        var seed = hash(monthName);
+        label.style.setProperty("--note-rot", (unit(seed) * 6 - 3).toFixed(2) + "deg");
+        var heading = document.createElement("h2");
+        heading.textContent = monthName;
+        label.appendChild(heading);
+        section.appendChild(label);
+        scatter = document.createElement("div");
+        scatter.className = "scatter";
+        section.appendChild(scatter);
+        wall.appendChild(section);
+      }
+      scatter.appendChild(makePolaroid(entry, i, true));
+    }
+    buildPile(entries);
+    buildGather(entries);
+  }
+
+  function hidePreloader() {
+    document.body.classList.remove("is-loading");
+    if (!preloader) return;
+    preloader.classList.add("is-done");
+    window.setTimeout(function () {
+      preloader.hidden = true;
+    }, reduceMotion ? 0 : 480);
+  }
+
+  function runPreloader(first) {
+    if (reduceMotion) {
+      hidePreloader();
+      return Promise.resolve();
+    }
+    var imageReady = Promise.resolve();
+    if (first && developPhoto) {
+      developPhoto.style.backgroundImage = "url('" + first.img + "')";
+      imageReady = new Promise(function (resolve) {
+        var probe = new Image();
+        probe.onload = function () {
+          developPhoto.style.backgroundImage = "url('" + first.img + "')";
+          resolve();
+        };
+        probe.onerror = resolve;
+        probe.src = first.img;
+        window.setTimeout(resolve, 900);
+      });
+    }
+    return imageReady.then(function () {
+      flash.classList.add("is-pop");
+      return new Promise(function (resolve) {
+        window.setTimeout(function () {
+          if (developPhoto) developPhoto.classList.add("is-ready");
+        }, 180);
+        window.setTimeout(function () {
+          hidePreloader();
+          resolve();
+        }, 1280);
+      });
+    });
+  }
+
+  function tossHero() {
+    var write = document.querySelector(".hero-write");
+    if (write) write.classList.add("is-drawn");
+    if (reduceMotion || !window.gsap) return;
+    var cards = pile.querySelectorAll(".polaroid");
+    var shadows = pile.querySelectorAll(".shadow");
+    var spreadScale = window.innerWidth < 700 ? 1.35 : 2.2;
+    var tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+    gsap.set(cards, { y: -80, rotate: 0, scale: 0.8, opacity: 0 });
+    gsap.set(shadows, { opacity: 0, y: 28 });
+    tl.to(cards, {
+      y: 10,
+      scale: 1,
+      opacity: 1,
+      duration: 0.38,
+      stagger: 0.05,
+      ease: "power2.in",
+    });
+    tl.to(cards, {
+      y: 0,
+      x: function (i, el) { return Number(el.dataset.spread || 0) * spreadScale; },
+      rotate: function (i, el) { return Number(el.dataset.spread || 0) * 0.58; },
+      duration: 0.78,
+      stagger: 0.04,
+      ease: "back.out(1.7)",
+    }, 0.28);
+    tl.to(shadows, { opacity: 1, y: 10, duration: 0.5, stagger: 0.04 }, 0.34);
+  }
+
+  function overlaps(a, b) {
+    return a.left < b.right - 4 && a.right > b.left + 4 && a.top < b.bottom - 4 && a.bottom > b.top + 4;
+  }
+
+  function textRects(card) {
+    return Array.prototype.map.call(card.querySelectorAll(".date, .names, .note"), function (node) {
+      return node.getBoundingClientRect();
+    });
+  }
+
+  function captionCovered(card, cards) {
+    var texts = textRects(card);
+    if (!texts.length) return false;
+    for (var t = 0; t < texts.length; t++) {
+      var rect = texts[t];
+      var padded = {
+        left: rect.left - 8,
+        right: rect.right + 8,
+        top: rect.top - 6,
+        bottom: rect.bottom + 6,
+      };
+      for (var i = 0; i < cards.length; i++) {
+        if (cards[i] === card) continue;
+        if (overlaps(padded, cards[i].getBoundingClientRect())) return cards[i];
+      }
+      var note = card.closest(".month") && card.closest(".month").querySelector(".month-note");
+      if (note && overlaps(padded, note.getBoundingClientRect())) return note;
+    }
+    return null;
+  }
+
+  function setRot(card, value) {
+    card.dataset.rot = value.toFixed(2);
+    card.style.setProperty("--rot", value.toFixed(2) + "deg");
+  }
+
+  function clampToViewport(card) {
+    var pad = window.innerWidth < 720 ? 20 : 22;
+    for (var i = 0; i < 4; i++) {
+      var rect = card.getBoundingClientRect();
+      var dx = parseFloat(card.style.getPropertyValue("--dx") || "0");
+      var shift = 0;
+      if (rect.left < pad) shift += pad - rect.left;
+      if (rect.right > window.innerWidth - pad) shift -= rect.right - (window.innerWidth - pad);
+      if (!shift) break;
+      card.style.setProperty("--dx", (dx + shift).toFixed(1) + "px");
+    }
+  }
+
+  function restoreScatter(card) {
+    if (!card._entry) return;
+    applyScatter(card, scatterSeed(card._entry, Number(card.dataset.index || "0")));
+    card.style.setProperty("--dragx", "0px");
+    card.style.setProperty("--dragy", "0px");
+  }
+
+  function nudgeApart(card, cover) {
+    var cardRect = card.getBoundingClientRect();
+    var coverRect = cover.getBoundingClientRect();
+    var sameRow = Math.abs((cardRect.top + cardRect.height / 2) - (coverRect.top + coverRect.height / 2)) < 120;
+    if (cover.classList.contains("month-note")) {
+      var liftOnly = parseFloat(card.style.getPropertyValue("--lift") || "0");
+      card.style.setProperty("--lift", (liftOnly + 12).toFixed(1) + "px");
+      return;
+    }
+    setRot(card, parseFloat(card.dataset.rot || "0") * 0.86);
+    if (cover.classList.contains("polaroid")) setRot(cover, parseFloat(cover.dataset.rot || "0") * 0.86);
+    if (sameRow) {
+      var lift = parseFloat(card.style.getPropertyValue("--lift") || "0");
+      var coverLift = parseFloat(cover.style.getPropertyValue("--lift") || "0");
+      if (cardRect.top <= coverRect.top) {
+        cover.style.setProperty("--lift", (coverLift + 14).toFixed(1) + "px");
+      } else {
+        card.style.setProperty("--lift", (lift + 14).toFixed(1) + "px");
+      }
+      var dir = cardRect.left + cardRect.width / 2 < coverRect.left + coverRect.width / 2 ? -1 : 1;
+      var dx = parseFloat(card.style.getPropertyValue("--dx") || "0");
+      var coverDx = parseFloat(cover.style.getPropertyValue("--dx") || "0");
+      var nextDx = dx + dir * 4;
+      var nextCover = coverDx - dir * 4;
+      if (Math.abs(nextDx) <= 28) card.style.setProperty("--dx", nextDx.toFixed(1) + "px");
+      if (Math.abs(nextCover) <= 28) cover.style.setProperty("--dx", nextCover.toFixed(1) + "px");
+      return;
+    }
+    var downLift = parseFloat(card.style.getPropertyValue("--lift") || "0");
+    var coverDown = parseFloat(cover.style.getPropertyValue("--lift") || "0");
+    if (coverRect.top <= cardRect.top) {
+      card.style.setProperty("--lift", (downLift + 12).toFixed(1) + "px");
+    } else {
+      cover.style.setProperty("--lift", (coverDown + 12).toFixed(1) + "px");
+    }
+  }
+
+  function raiseReadable(cards) {
+    for (var i = 0; i < cards.length; i++) {
+      var cover = captionCovered(cards[i], cards);
+      if (!cover) continue;
+      var z = parseFloat(cards[i].style.getPropertyValue("--z") || "2");
+      var coverZ = cover.classList.contains("polaroid") ? parseFloat(cover.style.getPropertyValue("--z") || "2") : z;
+      cards[i].style.setProperty("--z", String(Math.max(z, coverZ) + 2));
+    }
+  }
+
+  function settleCaptions() {
+    var cards = wall.querySelectorAll(".scatter .polaroid");
+    wall.classList.add("is-settling");
+    for (var r = 0; r < cards.length; r++) restoreScatter(cards[r]);
+    void wall.offsetWidth;
+    for (var c0 = 0; c0 < cards.length; c0++) clampToViewport(cards[c0]);
+    for (var pass = 0; pass < 16; pass++) {
+      var moved = false;
+      for (var i = 0; i < cards.length; i++) {
+        var cover = captionCovered(cards[i], cards);
+        if (!cover) continue;
+        nudgeApart(cards[i], cover);
+        moved = true;
+      }
+      for (var c = 0; c < cards.length; c++) clampToViewport(cards[c]);
+      if (!moved) break;
+    }
+    for (var n = 0; n < cards.length; n++) {
+      var still = captionCovered(cards[n], cards);
+      if (!still) continue;
+      setRot(cards[n], parseFloat(cards[n].dataset.rot || "0") * 0.45);
+      if (still.classList.contains("polaroid")) setRot(still, parseFloat(still.dataset.rot || "0") * 0.45);
+      nudgeApart(cards[n], still);
+      clampToViewport(cards[n]);
+      if (still.classList.contains("polaroid")) clampToViewport(still);
+    }
+    for (var z = 0; z < cards.length; z++) clampToViewport(cards[z]);
+    raiseReadable(cards);
+    wall.classList.remove("is-settling");
+    var months = wall.querySelectorAll(".month");
+    for (var m = 0; m < months.length; m++) drawDoodles(months[m]);
+  }
+
+  function imagesReady() {
+    var imgs = wall.querySelectorAll("img");
+    var waits = [];
+    for (var i = 0; i < imgs.length; i++) {
+      if (imgs[i].complete || imgs[i].loading === "lazy") continue;
+      waits.push(new Promise(function (resolve) {
+        imgs[i].addEventListener("load", resolve, { once: true });
+        imgs[i].addEventListener("error", resolve, { once: true });
+      }));
+    }
+    return Promise.race([
+      Promise.all(waits),
+      new Promise(function (resolve) { window.setTimeout(resolve, 900); }),
+    ]);
+  }
+
+  function tossWall() {
+    if (!window.gsap || !window.ScrollTrigger) return;
+    gsap.registerPlugin(ScrollTrigger);
+    if (reduceMotion) {
+      var notesReady = wall.querySelectorAll(".month-note");
+      for (var r = 0; r < notesReady.length; r++) notesReady[r].classList.add("is-in");
+      var monthsReady = wall.querySelectorAll(".month");
+      for (var q = 0; q < monthsReady.length; q++) monthsReady[q].classList.add("is-drawn");
+      var endingWrite = document.querySelector(".ending-write");
+      if (endingWrite) endingWrite.classList.add("is-drawn");
+      return;
+    }
+    var cards = wall.querySelectorAll(".polaroid");
+    for (var i = 0; i < cards.length; i++) {
+      (function (polaroid) {
+        ScrollTrigger.create({
+          trigger: polaroid,
+          start: "top 92%",
+          once: true,
+          onEnter: function () {
+            polaroid.classList.remove("is-waiting");
+            polaroid.classList.add("is-in");
+          },
+        });
+      })(cards[i]);
+    }
+    var notes = wall.querySelectorAll(".month-note");
+    for (var n = 0; n < notes.length; n++) {
+      (function (note) {
+        note.classList.add("is-waiting");
+        ScrollTrigger.create({
+          trigger: note,
+          start: "top 88%",
+          once: true,
+          onEnter: function () {
+            note.classList.remove("is-waiting");
+            note.classList.add("is-in");
+            var month = note.closest(".month");
+            if (month) month.classList.add("is-drawn");
+          },
+        });
+      })(notes[n]);
+    }
+    if (endingNote) {
+      endingNote.classList.add("is-waiting");
+      ScrollTrigger.create({
+        trigger: ".ending",
+        start: "top 75%",
+        once: true,
+        onEnter: function () {
+          endingNote.classList.remove("is-waiting");
+          endingNote.classList.add("is-in");
+          var write = document.querySelector(".ending-write");
+          if (write) write.classList.add("is-drawn");
+          gatherStack();
+        },
+      });
+    }
+  }
+
+  function gatherStack() {
+    if (reduceMotion || !window.gsap) return;
+    var cards = gather.querySelectorAll(".polaroid");
+    gsap.fromTo(cards, {
+      y: 80,
+      x: function (i) { return (i - 2) * 70; },
+      rotate: function (i) { return (i - 2) * 16; },
+      opacity: 0,
+    }, {
+      y: function (i) { return i * -3; },
+      x: 0,
+      rotate: function (i) { return (i - 2) * 4; },
+      opacity: 1,
+      duration: 0.7,
+      stagger: 0.06,
+      ease: "back.out(1.4)",
+    });
+  }
+
+  function bindDrag(polaroid) {
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    polaroid.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) return;
+      drag = {
+        polaroid: polaroid,
+        x: event.clientX,
+        y: event.clientY,
+        dx: parseFloat(polaroid.style.getPropertyValue("--dragx") || "0"),
+        dy: parseFloat(polaroid.style.getPropertyValue("--dragy") || "0"),
+        moved: false,
+      };
+      polaroid.setPointerCapture(event.pointerId);
+    });
+    polaroid.addEventListener("pointermove", function (event) {
+      if (!drag || drag.polaroid !== polaroid) return;
+      var mx = event.clientX - drag.x;
+      var my = event.clientY - drag.y;
+      if (Math.abs(mx) + Math.abs(my) > 6) {
+        drag.moved = true;
+        polaroid.classList.add("is-dragging");
+        polaroid.dataset.dragged = "1";
+      }
+      if (!drag.moved) return;
+      polaroid.style.setProperty("--dragx", (drag.dx + mx).toFixed(1) + "px");
+      polaroid.style.setProperty("--dragy", (drag.dy + my).toFixed(1) + "px");
+    });
+    function endDrag() {
+      if (!drag || drag.polaroid !== polaroid) return;
+      polaroid.classList.remove("is-dragging");
+      drag = null;
+    }
+    polaroid.addEventListener("pointerup", endDrag);
+    polaroid.addEventListener("pointercancel", endDrag);
+  }
+
+  function applyLight() {
+    document.documentElement.style.setProperty("--lx", light.x + "px");
+    document.documentElement.style.setProperty("--ly", light.y + "px");
+    document.documentElement.style.setProperty("--sheen", (110 + tilt.y * 18) + "deg");
+    document.documentElement.style.setProperty("--tilt-x", (tilt.x * 6).toFixed(2) + "deg");
+    document.documentElement.style.setProperty("--tilt-y", (tilt.y * 8).toFixed(2) + "deg");
+    var cards = document.querySelectorAll(".scatter .polaroid, .pile .polaroid");
+    for (var i = 0; i < cards.length; i++) {
+      var rect = cards[i].getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var sx = Math.max(-22, Math.min(22, (cx - light.x) / 22));
+      var sy = Math.max(-12, Math.min(24, (cy - light.y) / 26));
+      cards[i].style.setProperty("--sx", sx.toFixed(1) + "px");
+      cards[i].style.setProperty("--sy", sy.toFixed(1) + "px");
+      var pin = cards[i].querySelector(".pin");
+      if (pin) {
+        pin.style.setProperty("--psx", (sx * 0.35).toFixed(1) + "px");
+        pin.style.setProperty("--psy", (Math.max(3, sy * 0.4)).toFixed(1) + "px");
+      }
+    }
+  }
+
+  function queueLight() {
+    if (raf) return;
+    raf = window.requestAnimationFrame(function () {
+      raf = 0;
+      applyLight();
+      applyParallax();
+    });
+  }
+
+  function applyParallax() {
+    if (reduceMotion) return;
+    var cards = wall.querySelectorAll(".scatter .polaroid");
+    var mid = window.innerHeight / 2;
+    var scale = window.innerWidth < 720 ? 1400 : 780;
+    for (var i = 0; i < cards.length; i++) {
+      var rect = cards[i].getBoundingClientRect();
+      var depth = parseFloat(cards[i].style.getPropertyValue("--depth") || "0");
+      var py = ((rect.top + rect.height / 2) - mid) * (depth / scale);
+      cards[i].style.setProperty("--py", py.toFixed(2) + "px");
+    }
+  }
+
+  function startDust() {
+    if (reduceMotion || !dust) return;
+    var ctx = dust.getContext("2d");
+    var particles = [];
+    var count = window.innerWidth < 720 ? 18 : 36;
+    function resize() {
+      dust.width = window.innerWidth;
+      dust.height = window.innerHeight;
+    }
+    resize();
+    for (var i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * dust.width,
+        y: Math.random() * dust.height,
+        r: 0.7 + Math.random() * 1.7,
+        v: 0.12 + Math.random() * 0.28,
+        a: 0.16 + Math.random() * 0.28,
+      });
+    }
+    function tick() {
+      if (document.hidden) {
+        window.requestAnimationFrame(tick);
+        return;
+      }
+      ctx.clearRect(0, 0, dust.width, dust.height);
+      for (var p = 0; p < particles.length; p++) {
+        var dot = particles[p];
+        var dx = dot.x - light.x;
+        var dy = dot.y - light.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var glow = Math.max(0, 1 - dist / 260);
+        dot.y += dot.v;
+        dot.x += Math.sin((dot.y + p) * 0.01) * 0.18;
+        if (dot.y > dust.height + 4) {
+          dot.y = -4;
+          dot.x = Math.random() * dust.width;
+        }
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255, 232, 196," + (dot.a * (0.18 + glow * 1.15)).toFixed(3) + ")";
+        ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      window.requestAnimationFrame(tick);
+    }
+    window.addEventListener("resize", resize);
+    tick();
+  }
+
+  function bindAtmosphere() {
+    if (reduceMotion) return;
+    window.addEventListener("pointermove", function (event) {
+      light.x = event.clientX;
+      light.y = event.clientY;
+      tilt.y = (event.clientX / window.innerWidth) * 2 - 1;
+      tilt.x = (event.clientY / window.innerHeight) * 2 - 1;
+      queueLight();
+    }, { passive: true });
+    window.addEventListener("touchmove", function (event) {
+      if (!event.touches[0]) return;
+      light.x = event.touches[0].clientX;
+      light.y = event.touches[0].clientY;
+      queueLight();
+    }, { passive: true });
+    window.addEventListener("scroll", queueLight, { passive: true });
+    function onOrient(event) {
+      if (event.gamma == null || event.beta == null) return;
+      tilt.y = Math.max(-1, Math.min(1, event.gamma / 28));
+      tilt.x = Math.max(-1, Math.min(1, (event.beta - 45) / 36));
+      light.x = window.innerWidth * (0.5 + tilt.y * 0.28);
+      light.y = window.innerHeight * (0.22 + tilt.x * 0.18);
+      queueLight();
+    }
+    window.addEventListener("deviceorientation", onOrient);
+    window.addEventListener("touchend", function requestGyro() {
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        DeviceOrientationEvent.requestPermission().catch(function () {});
+      }
+      window.removeEventListener("touchend", requestGyro);
+    }, { once: true });
+    startDust();
+    applyLight();
+  }
+
+  function readEntry(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var date = safeText(raw.date, 10);
+    var time = safeText(raw.time, 5);
+    var img = safeImg(raw.img);
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date) || !/^[0-9]{2}:[0-9]{2}$/.test(time) || !img) return null;
+    var people = [];
+    if (Array.isArray(raw.people)) {
+      for (var i = 0; i < raw.people.length && people.length < 6; i++) {
+        var name = safeText(raw.people[i], 24);
+        if (name && people.indexOf(name) === -1) people.push(name);
+      }
+    }
+    var width = Number(raw.width);
+    var height = Number(raw.height);
+    if (!isFinite(width) || !isFinite(height) || width < 1 || height < 1) return null;
+    var palette = [];
+    if (Array.isArray(raw.palette)) {
+      for (var p = 0; p < raw.palette.length && palette.length < 4; p++) {
+        var swatch = raw.palette[p];
+        if (!Array.isArray(swatch) || swatch.length < 3) continue;
+        palette.push([
+          Math.max(0, Math.min(255, Number(swatch[0]) || 0)),
+          Math.max(0, Math.min(255, Number(swatch[1]) || 0)),
+          Math.max(0, Math.min(255, Number(swatch[2]) || 0)),
+        ]);
+      }
+    }
+    return {
+      date: date,
+      time: time,
+      img: img,
+      srcset: safeSrcset(raw.srcset || ""),
+      people: people,
+      callTime: raw.callTime ? safeText(String(raw.callTime), 16) : "",
+      activity: safeText(raw.activity || "", 40),
+      nowPlaying: raw.nowPlaying ? safeText(raw.nowPlaying, 80) : "",
+      crop: raw.crop === true,
+      width: width,
+      height: height,
+      palette: palette,
+    };
+  }
+
+  function syncThemeButton() {
+    var lightTheme = document.documentElement.dataset.theme === "light";
+    themeToggle.setAttribute("aria-label", lightTheme ? "Switch to dark wall" : "Switch to light wall");
   }
 
   themeToggle.addEventListener("click", function () {
-    applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+    var next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    document.documentElement.style.colorScheme = next;
+    try { localStorage.setItem("f3osi-theme", next); } catch (err) {}
+    syncThemeButton();
   });
-  applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  syncThemeButton();
 
   lightboxClose.addEventListener("click", closeLightbox);
   lightbox.addEventListener("click", function (event) {
@@ -514,29 +932,36 @@
   }, { passive: true });
   lightbox.addEventListener("touchend", function (event) {
     if (event.changedTouches[0].clientY - touchY > 70) closeLightbox();
-  });
-
-  var ticking = false;
-  window.addEventListener("scroll", function () {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(function () {
-      ticking = false;
-      updateProgress();
-    });
   }, { passive: true });
-  window.addEventListener("resize", updateProgress);
 
-  fetch("data.json?v=20261229u", { credentials: "same-origin" })
-    .then(function (response) {
-      if (!response.ok) throw new Error("bad status");
-      return response.json();
+  fetch("data.json", { credentials: "same-origin" })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (!data || !Array.isArray(data.entries)) return;
+      var entries = [];
+      for (var i = 0; i < data.entries.length; i++) {
+        var entry = readEntry(data.entries[i]);
+        if (entry) entries.push(entry);
+      }
+      entriesCache = entries;
+      render(entries);
+      bindAtmosphere();
+      var ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+      Promise.all([ready, imagesReady(), runPreloader(entries[0])]).then(function () {
+        settleCaptions();
+        tossHero();
+        tossWall();
+      });
+      var resizeTimer = 0;
+      window.addEventListener("resize", function () {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(function () {
+          settleCaptions();
+        }, 120);
+      });
     })
-    .then(function (data) { render(normalize(data)); })
     .catch(function () {
-      var note = document.createElement("p");
-      note.className = "when";
-      note.textContent = "The timeline could not be loaded.";
-      story.appendChild(note);
+      document.body.classList.remove("is-loading");
+      hidePreloader();
     });
 })();
