@@ -524,7 +524,7 @@
   function playSection(page) {
     const gsap = window.gsap;
     if (!gsap || !page) return;
-    const bits = page.querySelectorAll(".logo-stage, .platform-name, .profile-card");
+    const bits = page.querySelectorAll(".logo-stage, .platform-name, .profile-card, .presence-stack");
     gsap.fromTo(
       bits,
       { y: 28, opacity: 0.35 },
