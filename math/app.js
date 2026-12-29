@@ -5,13 +5,16 @@
   var topics = window.MATH_TOPICS;
   var questions = window.MATH_QS;
   var state = load();
+  var advanceTimer = 0;
+  var quiet = false;
+  var audioCtx = null;
 
   function load() {
     try {
       var raw = localStorage.getItem(STORE);
       if (raw) return JSON.parse(raw);
     } catch (err) {}
-    return { theme: "dark", session: null, last: null };
+    return { theme: "dark", session: null, last: null, sound: false };
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) {}
@@ -199,6 +202,7 @@
         '<div class="progress"><i style="width:' + (((session.index) / total) * 100) + '%"></i></div>' +
         '<span class="count">' + (session.index + 1) + " / " + total + "</span>" +
       "</div>" +
+      '<div class="dots" id="dots"></div>' +
       (exam ? '<div class="exam-bar"><span>الوقت المتبقي ' + formatTime(remain) + '</span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
       '<article class="qcard" id="qcard"></article>' +
       (exam ? '<div class="navgrid" id="navgrid"></div>' : "") +
@@ -208,15 +212,18 @@
       "</div>";
 
     paintQuestion(q, answered, exam);
+    paintDots();
     if (exam) paintNav();
+    bindSwipe();
 
     document.getElementById("back-home").addEventListener("click", startScreen);
     document.getElementById("prev").addEventListener("click", function () {
+      cancelAdvance();
       if (session.index > 0) { session.index -= 1; session.hint = false; session.steps = 0; save(); renderSession(); }
     });
     document.getElementById("next").addEventListener("click", function () {
-      if (session.index < total - 1) { session.index += 1; session.hint = false; session.steps = 0; save(); renderSession(); }
-      else finish();
+      cancelAdvance();
+      goNext();
     });
     if (exam) {
       document.getElementById("flag").addEventListener("click", function () {
@@ -241,7 +248,7 @@
       btn.type = "button";
       btn.textContent = String(i + 1);
       if (i === session.index) btn.classList.add("is-now");
-      if (session.answers[id]) btn.classList.add("is-done");
+      if (session.answers[id] && session.answers[id].checked) btn.classList.add(session.answers[id].correct ? "is-right" : "is-miss");
       if (session.flags[id]) btn.classList.add("is-flag");
       btn.addEventListener("click", function () {
         session.index = i;
@@ -256,15 +263,15 @@
 
   function paintQuestion(q, answered, exam) {
     var card = document.getElementById("qcard");
-    var locked = !exam && answered && answered.checked;
+    var locked = Boolean(answered && answered.checked);
     card.innerHTML =
       '<div class="meta"><span class="pill" style="background:' + (TOPIC_COLOR[q.topic] || "#7c5cff") + '">' + topicName(q.topic) + '</span><span class="kind">' + kindLabel(q.kind) + "</span></div>" +
       '<p class="prompt">' + math(q.prompt) + "</p>" +
       '<div id="body"></div>' +
-      (exam ? "" : '<div class="tools">' +
+      '<div class="tools">' +
         '<button class="ghost" id="hint-btn" type="button">تلميح</button>' +
         '<button class="ghost" id="solve-btn" type="button">الحل خطوة بخطوة</button>' +
-      "</div>") +
+      "</div>" +
       '<div id="help"></div>';
 
     var body = document.getElementById("body");
@@ -282,9 +289,11 @@
           if (i === correctIndex) {
             btn.classList.add("is-correct");
             btn.insertAdjacentHTML("beforeend", '<span class="pop">' + icon("check") + "</span>");
-          } else if (answered && answered.value === String(i)) btn.classList.add("is-wrong");
-        } else if (exam && answered && answered.value === String(i)) {
-          btn.classList.add("is-picked");
+            btn.classList.add("is-pulse");
+          } else if (answered && answered.value === String(i)) {
+            btn.classList.add("is-wrong");
+            btn.insertAdjacentHTML("beforeend", '<span class="pop bad">×</span>');
+          }
         }
         btn.addEventListener("click", function () { choose(q, i, exam); });
         choices.appendChild(btn);
@@ -296,7 +305,16 @@
       body.innerHTML = writtenMarkup(q);
       var input = document.getElementById("written");
       if (answered) input.value = answered.value || "";
-      if (locked) input.disabled = true;
+      if (locked) {
+        input.disabled = true;
+        input.classList.add(answered.correct ? "is-correct" : "is-wrong");
+      }
+      input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          submitWritten(q, input.value, exam);
+        }
+      });
       bindKeypad(input);
       if (q.kind === "self") body.insertAdjacentHTML("afterbegin", graphSvg());
       document.getElementById("check-written").addEventListener("click", function () {
@@ -305,23 +323,21 @@
       if (locked && answered) {
         var note = document.createElement("p");
         note.className = answered.correct ? "why" : "why";
-        note.innerHTML = answered.correct ? "إجابة صحيحة." : "الإجابة المعتمدة: " + math(q.display || "");
+        note.innerHTML = answered.correct ? "إجابة صحيحة." : "الإجابة الصحيحة: " + math(q.display || "");
         body.appendChild(note);
       }
     }
 
-    if (!exam) {
-      document.getElementById("hint-btn").addEventListener("click", function () {
-        state.session.hint = true;
-        save();
-        paintHelp(q, answered, exam);
-      });
-      document.getElementById("solve-btn").addEventListener("click", function () {
-        state.session.steps = Math.min(q.steps.length, (state.session.steps || 0) + 1);
-        save();
-        paintHelp(q, answered, exam);
-      });
-    }
+    document.getElementById("hint-btn").addEventListener("click", function () {
+      state.session.hint = true;
+      save();
+      paintHelp(q, answered, exam);
+    });
+    document.getElementById("solve-btn").addEventListener("click", function () {
+      state.session.steps = Math.min(q.steps.length, (state.session.steps || 0) + 1);
+      save();
+      paintHelp(q, answered, exam);
+    });
     paintHelp(q, answered, exam);
   }
 
@@ -373,26 +389,154 @@
 
   function choose(q, index, exam) {
     var session = state.session;
-    if (!exam && session.answers[q.id] && session.answers[q.id].checked) return;
+    if (session.answers[q.id] && session.answers[q.id].checked) return;
     var correctIndex = q.kind === "tf" ? (q.answer === 1 ? 0 : 1) : q.answer;
-    session.answers[q.id] = { value: String(index), correct: index === correctIndex, checked: !exam, at: Date.now() };
+    var correct = index === correctIndex;
+    session.answers[q.id] = { value: String(index), correct: correct, checked: true, at: Date.now() };
     save();
+    haptic(correct);
+    playTone(correct);
     renderSession();
+    burst(correct);
+    if (correct) scheduleAdvance();
   }
 
   function submitWritten(q, value, exam) {
     var session = state.session;
+    if (session.answers[q.id] && session.answers[q.id].checked) return;
     var ok = fillCorrect(q, value);
-    session.answers[q.id] = { value: value, correct: ok, checked: !exam, at: Date.now() };
+    session.answers[q.id] = { value: value, correct: ok, checked: true, at: Date.now() };
     save();
+    haptic(ok);
+    playTone(ok);
     renderSession();
+    if (ok) scheduleAdvance();
+  }
+
+  function goNext() {
+    var session = state.session;
+    if (!session) return;
+    if (session.index < session.ids.length - 1) {
+      session.index += 1;
+      session.hint = false;
+      session.steps = 0;
+      save();
+      renderSession();
+    } else finish();
+  }
+
+  function cancelAdvance() {
+    if (advanceTimer) window.clearTimeout(advanceTimer);
+    advanceTimer = 0;
+  }
+
+  function scheduleAdvance() {
+    if (quiet) return;
+    cancelAdvance();
+    advanceTimer = window.setTimeout(function () {
+      advanceTimer = 0;
+      goNext();
+    }, 1100);
+  }
+
+  function paintDots() {
+    var box = document.getElementById("dots");
+    if (!box) return;
+    var session = state.session;
+    session.ids.forEach(function (id, i) {
+      var dot = document.createElement("i");
+      var ans = session.answers[id];
+      if (ans && ans.checked) dot.className = ans.correct ? "is-right" : "is-miss";
+      if (i === session.index) dot.classList.add("is-now");
+      box.appendChild(dot);
+    });
+  }
+
+  function burst(correct) {
+    if (quiet) return;
+    var card = document.querySelector(correct ? ".choice.is-correct" : ".choice.is-wrong");
+    if (!card) return;
+    var ring = document.createElement("span");
+    ring.className = correct ? "ripple" : "ripple bad";
+    card.appendChild(ring);
+    if (!correct) return;
+    for (var i = 0; i < 8; i++) {
+      var bit = document.createElement("span");
+      bit.className = "spark";
+      bit.style.setProperty("--dx", (Math.cos(i / 8 * Math.PI * 2) * 46).toFixed(1) + "px");
+      bit.style.setProperty("--dy", (Math.sin(i / 8 * Math.PI * 2) * 46).toFixed(1) + "px");
+      card.appendChild(bit);
+    }
+  }
+
+  function haptic(correct) {
+    if (!navigator.vibrate) return;
+    try { navigator.vibrate(correct ? 16 : [24, 36, 24]); } catch (err) {}
+  }
+
+  function playTone(correct) {
+    if (!state.sound) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = correct ? 660 : 180;
+      gain.gain.value = 0.04;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    } catch (err) {}
+  }
+
+  function confetti() {
+    var layer = document.createElement("div");
+    layer.className = "confetti";
+    for (var i = 0; i < 28; i++) {
+      var bit = document.createElement("i");
+      bit.style.left = (8 + Math.random() * 84) + "%";
+      bit.style.animationDelay = (Math.random() * 0.4) + "s";
+      bit.style.background = i % 2 ? "#3ee0f0" : "#8b74ff";
+      layer.appendChild(bit);
+    }
+    document.body.appendChild(layer);
+    window.setTimeout(function () { layer.remove(); }, 1800);
+  }
+
+  function bindSwipe() {
+    var card = document.getElementById("qcard");
+    if (!card) return;
+    var startX = 0;
+    var startY = 0;
+    card.addEventListener("touchstart", function (event) {
+      var touch = event.changedTouches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+    }, { passive: true });
+    card.addEventListener("touchend", function (event) {
+      var touch = event.changedTouches[0];
+      var dx = touch.clientX - startX;
+      var dy = touch.clientY - startY;
+      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy)) return;
+      cancelAdvance();
+      var session = state.session;
+      if (dx < 0) goNext();
+      else if (session.index > 0) {
+        session.index -= 1;
+        session.hint = false;
+        session.steps = 0;
+        save();
+        renderSession();
+      }
+    }, { passive: true });
   }
 
   function paintHelp(q, answered, exam) {
     var help = document.getElementById("help");
     var session = state.session;
     var html = "";
-    if (!exam && answered && answered.checked && !answered.correct && q.why && q.why.length) {
+    if (answered && answered.checked && !answered.correct && q.why && q.why.length) {
       html += '<div class="reveal"><h3>ليش الخيارات الثانية غلط</h3>' + q.why.map(function (line) {
         return '<p class="why">' + math(line) + "</p>";
       }).join("") + "</div>";
@@ -447,7 +591,7 @@
     view.innerHTML =
       '<section class="results' + (pct >= 0.8 ? " is-high" : "") + '">' +
         '<div class="ring-wrap"><svg class="ring" viewBox="0 0 160 160" style="--offset:' + offset + '"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b74ff"/><stop offset="1" stop-color="#3ee0f0"/></linearGradient></defs><circle class="track" cx="80" cy="80" r="70"/><circle class="value" cx="80" cy="80" r="70"/></svg></div>' +
-        '<p class="score">' + result.score + " / " + result.total + "</p>" +
+        '<p class="score" id="score-num">0 / ' + result.total + "</p>" +
         "<p>الدقة حسب الموضوع</p>" +
         '<div class="bars" id="bars"></div>' +
         "<p>" + (result.score === result.total ? "كل المواضيع مكتملة في هذه الجولة." : "أضعف موضوع الآن: <strong>" + topicName(weak) + "</strong>. أعد أسئلته الغلط قبل ما تنتقل.") + "</p>" +
@@ -465,12 +609,27 @@
       row.innerHTML = "<span><b>" + topicName(id) + "</b><b>" + item.ok + "/" + item.total + "</b></span><i style='width:" + pct + "%'></i>";
       bars.appendChild(row);
     });
+    var shown = 0;
+    var scoreEl = document.getElementById("score-num");
+    var tick = window.setInterval(function () {
+      shown += 1;
+      scoreEl.textContent = shown + " / " + result.total;
+      if (shown >= result.score) window.clearInterval(tick);
+    }, 28);
+    if (pct >= 0.9) confetti();
     document.getElementById("home").addEventListener("click", startScreen);
     document.getElementById("retry").addEventListener("click", function () {
       if (!result.mistakes.length) return startScreen();
       begin("practice", result.mistakes);
     });
   }
+
+  document.getElementById("sound-toggle").addEventListener("click", function () {
+    state.sound = !state.sound;
+    save();
+    document.getElementById("sound-toggle").textContent = state.sound ? "صوت ✓" : "صوت";
+  });
+  document.getElementById("sound-toggle").textContent = state.sound ? "صوت ✓" : "صوت";
 
   document.getElementById("theme-toggle").addEventListener("click", function () {
     state.theme = state.theme === "dark" ? "light" : "dark";
@@ -491,6 +650,7 @@
 
   window.MathApp = {
     answerAll: function () {
+      quiet = true;
       begin("practice");
       questions.forEach(function (q) {
         var session = state.session;
@@ -501,6 +661,7 @@
         else submitWritten(q, (q.accept && q.accept[0]) || "", false);
       });
       finish();
+      quiet = false;
       return state.last;
     }
   };
