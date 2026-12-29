@@ -124,9 +124,20 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 18px;
+  flex-wrap: nowrap;
+  padding-top: env(safe-area-inset-top);
 }
+.top-actions { flex-wrap: nowrap; flex: none; }
+.icon-btn {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.badge { white-space: nowrap; }
 .brand { display: flex; flex-direction: column; gap: 2px; }
 .brand strong { font-size: 20px; font-weight: 700; }
 .brand span { color: var(--muted); font-size: 15px; }
@@ -348,7 +359,25 @@ html[data-theme="light"] .hero h1 {
   margin: 0 0 16px;
   color: var(--ink);
 }
-.math, .katex { direction: ltr; unicode-bidi: isolate; }
+.math, .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+.math {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.math.is-display {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  text-align: center;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.math.is-display .katex { font-size: 1.05em; }
 .prompt .katex { font-size: 1.12em; }
 .choice .katex { font-size: 1.08em; }
 
@@ -680,12 +709,11 @@ html[data-theme="light"] .answer-box input.is-wrong { background: #fee2e2; color
     box-shadow: var(--shadow);
   }
   .navrow .ghost, .navrow .primary { min-height: 52px; font-size: 18px; }
-  .top { align-items: flex-start; }
+  .brand { min-width: 0; }
   .brand strong { font-size: 18px; }
   .brand span { font-size: 13px; }
-  .top-actions { flex-wrap: wrap; justify-content: flex-end; max-width: 58%; }
-  .badge { font-size: 12px; min-height: 32px; padding: 4px 10px; text-align: center; }
-  .icon-btn { min-height: 40px; padding: 0 10px; }
+  .badge { font-size: 12px; min-height: 40px; padding: 0 8px; }
+  .icon-btn { width: 40px; min-width: 40px; min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

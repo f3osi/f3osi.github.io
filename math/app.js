@@ -22,15 +22,26 @@
 
   function applyTheme() {
     document.documentElement.dataset.theme = state.theme;
-    document.getElementById("theme-toggle").textContent = state.theme === "dark" ? "فاتح" : "داكن";
+    var themeBtn = document.getElementById("theme-toggle");
+    themeBtn.setAttribute("aria-label", state.theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن");
+    themeBtn.innerHTML = state.theme === "dark"
+      ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg>';
     document.querySelector('meta[name="theme-color"]').setAttribute("content", state.theme === "dark" ? "#070614" : "#f6f4ff");
+  }
+
+  function mathLong(tex) {
+    var plain = tex.replace(/\\[a-zA-Z]+/g, "").replace(/[{}\\]/g, "");
+    return tex.indexOf("=") !== -1 || tex.indexOf("bmatrix") !== -1 || plain.length > 14;
   }
 
   function math(src) {
     if (!src) return "";
     return String(src).replace(/\$([^$]+)\$/g, function (_, tex) {
       try {
-        return '<span class="math" dir="ltr">' + katex.renderToString(tex, { throwOnError: false }) + "</span>";
+        var display = mathLong(tex);
+        var html = katex.renderToString(tex, { throwOnError: false, displayMode: display });
+        return '<span class="math' + (display ? " is-display" : "") + '" dir="ltr">' + html + "</span>";
       } catch (err) {
         return tex;
       }
@@ -624,12 +635,21 @@
     });
   }
 
+  function paintSound() {
+    var btn = document.getElementById("sound-toggle");
+    btn.setAttribute("aria-label", state.sound ? "إيقاف الصوت" : "تشغيل الصوت");
+    btn.setAttribute("aria-pressed", state.sound ? "true" : "false");
+    btn.innerHTML = state.sound
+      ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h3l4 3V7L7 10H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h3l4 3V7L7 10H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+  }
+
   document.getElementById("sound-toggle").addEventListener("click", function () {
     state.sound = !state.sound;
     save();
-    document.getElementById("sound-toggle").textContent = state.sound ? "صوت ✓" : "صوت";
+    paintSound();
   });
-  document.getElementById("sound-toggle").textContent = state.sound ? "صوت ✓" : "صوت";
+  paintSound();
 
   document.getElementById("theme-toggle").addEventListener("click", function () {
     state.theme = state.theme === "dark" ? "light" : "dark";

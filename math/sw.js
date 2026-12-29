@@ -1,4 +1,4 @@
-var CACHE = "mamdouh-math-v3";
+var CACHE = "mamdouh-math-v4";
 var PRECACHE = [
   "./",
   "./index.html",
