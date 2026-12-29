@@ -1,0 +1,483 @@
+(function () {
+  var STORE = "mamdouh-math-app-v1";
+  var LETTERS = ["أ", "ب", "ج", "د"];
+  var view = document.getElementById("view");
+  var topics = window.MATH_TOPICS;
+  var questions = window.MATH_QS;
+  var state = load();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE);
+      if (raw) return JSON.parse(raw);
+    } catch (err) {}
+    return { theme: "light", session: null, last: null };
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) {}
+  }
+
+  function applyTheme() {
+    document.documentElement.dataset.theme = state.theme;
+    document.getElementById("theme-toggle").textContent = state.theme === "dark" ? "فاتح" : "داكن";
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", state.theme === "dark" ? "#0e1622" : "#f4f0e8");
+  }
+
+  function math(src) {
+    if (!src) return "";
+    return String(src).replace(/\$([^$]+)\$/g, function (_, tex) {
+      try {
+        return '<span class="math" dir="ltr">' + katex.renderToString(tex, { throwOnError: false }) + "</span>";
+      } catch (err) {
+        return tex;
+      }
+    });
+  }
+
+  function topicName(id) {
+    var topic = topics.find(function (t) { return t.id === id; });
+    return topic ? topic.name : id;
+  }
+
+  function norm(value) {
+    var text = String(value || "").trim().toLowerCase();
+    var digits = "٠١٢٣٤٥٦٧٨٩";
+    text = text.replace(/[٠-٩]/g, function (d) { return String(digits.indexOf(d)); });
+    text = text.replace(/[−–—]/g, "-").replace(/[×·]/g, "").replace(/√/g, "sqrt").replace(/،/g, ",");
+    text = text.replace(/\s+/g, "");
+    text = text.replace(/sqrt(\d)/g, "sqrt($1)");
+    return text;
+  }
+
+  function fillCorrect(q, value) {
+    if (q.kind === "self") return graphCorrect(value);
+    var v = norm(value);
+    if (!v) return false;
+    var accepted = (q.accept || []).map(norm);
+    if (accepted.indexOf(v) !== -1) return true;
+    if (v.indexOf(",") !== -1) {
+      var parts = v.split(",").filter(Boolean).sort().join(",");
+      return accepted.some(function (item) {
+        return item.indexOf(",") !== -1 && item.split(",").sort().join(",") === parts;
+      });
+    }
+    return false;
+  }
+
+  function graphCorrect(value) {
+    var v = norm(value);
+    var domain = /r|ℝ|حقيق/.test(value) || v.indexOf("r") !== -1 || String(value).indexOf("حقيق") !== -1;
+    var range = /y>=0|y≥0|y=>0/.test(v) || v.indexOf("y>=0") !== -1;
+    return domain && range;
+  }
+
+  function hintFor(q) {
+    if (q.hint) return q.hint;
+    var topic = topics.find(function (t) { return t.id === q.topic; });
+    return topic ? topic.rules[0] : "ارجع لتعريف الفكرة قبل الحساب.";
+  }
+
+  function startScreen() {
+    var selected = state.filter || "all";
+    view.innerHTML =
+      '<section class="hero">' +
+        "<h1>جاهز للمراجعة</h1>" +
+        "<p>اختَر موضوعًا أو راجع الورقة كاملة. التدريب يعطيك التصحيح فورًا، والاختبار يحفظ الإجابات للنهاية.</p>" +
+        '<div class="topics" id="topics"></div>' +
+        '<div class="modes">' +
+          '<button class="mode" id="start-practice" type="button"><strong>تدريب</strong><span>تصحيح فوري، تلميح، وحل خطوة بخطوة.</span></button>' +
+          '<button class="mode exam" id="start-exam" type="button"><strong>اختبار</strong><span>مؤقت، شبكة أسئلة، ثم تقرير النتيجة.</span></button>' +
+        "</div>" +
+        '<div class="continue-row" id="continue-row"></div>' +
+        '<p class="hint-install">على الآيفون: افتح الصفحة في Safari، اضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية». بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
+        '<div class="reset-row"><button class="ghost" id="reset" type="button">مسح التقدم المحفوظ</button></div>' +
+      "</section>";
+
+    var box = document.getElementById("topics");
+    var all = document.createElement("button");
+    all.className = "chip" + (selected === "all" ? " is-on" : "");
+    all.type = "button";
+    all.textContent = "الكل";
+    all.addEventListener("click", function () { state.filter = "all"; save(); startScreen(); });
+    box.appendChild(all);
+    topics.forEach(function (topic) {
+      var chip = document.createElement("button");
+      chip.className = "chip" + (selected === topic.id ? " is-on" : "");
+      chip.type = "button";
+      chip.textContent = topic.name;
+      chip.addEventListener("click", function () { state.filter = topic.id; save(); startScreen(); });
+      box.appendChild(chip);
+    });
+
+    if (state.session && !state.session.finished) {
+      var cont = document.createElement("button");
+      cont.className = "primary";
+      cont.type = "button";
+      cont.textContent = "متابعة آخر جلسة";
+      cont.addEventListener("click", function () { renderSession(); });
+      document.getElementById("continue-row").appendChild(cont);
+    }
+    if (state.last) {
+      var again = document.createElement("button");
+      again.className = "ghost";
+      again.type = "button";
+      again.textContent = "آخر نتيجة: " + state.last.score + " / " + state.last.total;
+      again.addEventListener("click", function () { showResults(state.last); });
+      document.getElementById("continue-row").appendChild(again);
+    }
+
+    document.getElementById("start-practice").addEventListener("click", function () { begin("practice"); });
+    document.getElementById("start-exam").addEventListener("click", function () { begin("exam"); });
+    document.getElementById("reset").addEventListener("click", function () {
+      state.session = null;
+      state.last = null;
+      save();
+      startScreen();
+    });
+  }
+
+  function pool() {
+    var filter = state.filter || "all";
+    return questions.filter(function (q) { return filter === "all" || q.topic === filter; });
+  }
+
+  function begin(mode, ids) {
+    var list = ids ? questions.filter(function (q) { return ids.indexOf(q.id) !== -1; }) : pool();
+    state.session = {
+      mode: mode,
+      ids: list.map(function (q) { return q.id; }),
+      index: 0,
+      answers: {},
+      flags: {},
+      started: Date.now(),
+      finished: false,
+      hint: false,
+      steps: 0
+    };
+    save();
+    renderSession();
+  }
+
+  function current() {
+    var session = state.session;
+    return questions.find(function (q) { return q.id === session.ids[session.index]; });
+  }
+
+  function renderSession() {
+    var session = state.session;
+    if (!session) return startScreen();
+    if (session.finished) return showResults(state.last);
+    var q = current();
+    var total = session.ids.length;
+    var answered = session.answers[q.id];
+    var exam = session.mode === "exam";
+    var elapsed = Math.floor((Date.now() - session.started) / 1000);
+    var remain = Math.max(0, 40 * 60 - elapsed);
+
+    view.innerHTML =
+      '<div class="quiz-head">' +
+        '<button class="ghost" id="back-home" type="button">الرئيسية</button>' +
+        '<div class="progress"><i style="width:' + (((session.index) / total) * 100) + '%"></i></div>' +
+        "<span>" + (session.index + 1) + " / " + total + "</span>" +
+      "</div>" +
+      (exam ? '<div class="exam-bar"><span>الوقت المتبقي ' + formatTime(remain) + '</span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
+      '<article class="qcard" id="qcard"></article>' +
+      (exam ? '<div class="navgrid" id="navgrid"></div>' : "") +
+      '<div class="navrow">' +
+        '<button class="ghost" id="prev" type="button">السابق</button>' +
+        '<button class="primary" id="next" type="button">' + (session.index === total - 1 ? (exam ? "إنهاء الاختبار" : "النتيجة") : "التالي") + "</button>" +
+      "</div>";
+
+    paintQuestion(q, answered, exam);
+    if (exam) paintNav();
+
+    document.getElementById("back-home").addEventListener("click", startScreen);
+    document.getElementById("prev").addEventListener("click", function () {
+      if (session.index > 0) { session.index -= 1; session.hint = false; session.steps = 0; save(); renderSession(); }
+    });
+    document.getElementById("next").addEventListener("click", function () {
+      if (session.index < total - 1) { session.index += 1; session.hint = false; session.steps = 0; save(); renderSession(); }
+      else finish();
+    });
+    if (exam) {
+      document.getElementById("flag").addEventListener("click", function () {
+        session.flags[q.id] = !session.flags[q.id];
+        save();
+        renderSession();
+      });
+    }
+  }
+
+  function formatTime(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function paintNav() {
+    var session = state.session;
+    var grid = document.getElementById("navgrid");
+    session.ids.forEach(function (id, i) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = String(i + 1);
+      if (i === session.index) btn.classList.add("is-now");
+      if (session.answers[id]) btn.classList.add("is-done");
+      if (session.flags[id]) btn.classList.add("is-flag");
+      btn.addEventListener("click", function () {
+        session.index = i;
+        session.hint = false;
+        session.steps = 0;
+        save();
+        renderSession();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function paintQuestion(q, answered, exam) {
+    var card = document.getElementById("qcard");
+    var locked = !exam && answered && answered.checked;
+    card.innerHTML =
+      '<div class="meta"><span>' + topicName(q.topic) + "</span><span>" + kindLabel(q.kind) + "</span></div>" +
+      '<p class="prompt">' + math(q.prompt) + "</p>" +
+      '<div id="body"></div>' +
+      (exam ? "" : '<div class="tools">' +
+        '<button class="ghost" id="hint-btn" type="button">تلميح</button>' +
+        '<button class="ghost" id="solve-btn" type="button">الحل خطوة بخطوة</button>' +
+      "</div>") +
+      '<div id="help"></div>';
+
+    var body = document.getElementById("body");
+    if (q.kind === "mcq" || q.kind === "tf") {
+      var choices = document.createElement("div");
+      choices.className = "choices";
+      var options = q.kind === "tf" ? ["صح", "خطأ"] : q.options;
+      var correctIndex = q.kind === "tf" ? (q.answer === 1 ? 0 : 1) : q.answer;
+      options.forEach(function (opt, i) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice";
+        btn.innerHTML = '<span class="mark">' + (q.kind === "tf" ? (i === 0 ? "✓" : "×") : LETTERS[i]) + "</span><span>" + math(opt) + "</span>";
+        if (locked) {
+          if (i === correctIndex) btn.classList.add("is-correct");
+          else if (answered && answered.value === String(i)) btn.classList.add("is-wrong");
+        } else if (exam && answered && answered.value === String(i)) {
+          btn.classList.add("is-picked");
+        }
+        btn.addEventListener("click", function () { choose(q, i, exam); });
+        choices.appendChild(btn);
+      });
+      body.appendChild(choices);
+      if (locked && answered && !answered.correct) q._showWhy = true;
+      else q._showWhy = false;
+    } else {
+      body.innerHTML = writtenMarkup(q);
+      var input = document.getElementById("written");
+      if (answered) input.value = answered.value || "";
+      if (locked) input.disabled = true;
+      bindKeypad(input);
+      if (q.kind === "self") body.insertAdjacentHTML("afterbegin", graphSvg());
+      document.getElementById("check-written").addEventListener("click", function () {
+        submitWritten(q, input.value, exam);
+      });
+      if (locked && answered) {
+        var note = document.createElement("p");
+        note.className = answered.correct ? "why" : "why";
+        note.innerHTML = answered.correct ? "إجابة صحيحة." : "الإجابة المعتمدة: " + math(q.display || "");
+        body.appendChild(note);
+      }
+    }
+
+    if (!exam) {
+      document.getElementById("hint-btn").addEventListener("click", function () {
+        state.session.hint = true;
+        save();
+        paintHelp(q, answered, exam);
+      });
+      document.getElementById("solve-btn").addEventListener("click", function () {
+        state.session.steps = Math.min(q.steps.length, (state.session.steps || 0) + 1);
+        save();
+        paintHelp(q, answered, exam);
+      });
+    }
+    paintHelp(q, answered, exam);
+  }
+
+  function kindLabel(kind) {
+    if (kind === "mcq") return "اختيار من متعدد";
+    if (kind === "tf") return "صح أو خطأ";
+    if (kind === "self") return "رسم وتمثيل";
+    return "سؤال مقالي";
+  }
+
+  function writtenMarkup(q) {
+    var label = q.kind === "self" ? "اكتب المجال والمدى، مثل: المجال جميع الأعداد الحقيقية، المدى y>=0" : (q.hint || "اكتب الإجابة");
+    return '<div class="answer-box">' +
+      '<input id="written" autocomplete="off" placeholder="' + label.replace(/"/g, "") + '" />' +
+      '<div class="keypad" id="keypad"></div>' +
+      '<button class="primary" id="check-written" type="button">تحقق</button>' +
+      "</div>";
+  }
+
+  function bindKeypad(input) {
+    var keys = ["7", "8", "9", "√", "^", "i", "4", "5", "6", "/", "(", ")", "1", "2", "3", "-", ",", ".", "0", "x", "y", "±", "مسح"];
+    var pad = document.getElementById("keypad");
+    keys.forEach(function (key) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "key";
+      btn.textContent = key;
+      btn.addEventListener("click", function () {
+        if (key === "مسح") input.value = input.value.slice(0, -1);
+        else if (key === "√") input.value += "sqrt(";
+        else input.value += key;
+        input.focus();
+      });
+      pad.appendChild(btn);
+    });
+  }
+
+  function graphSvg() {
+    return '<svg class="graph" viewBox="0 0 320 220" role="img" aria-label="رسم الدالة f(x)=|x-2|">' +
+      '<line x1="20" y1="170" x2="300" y2="170" stroke="currentColor" stroke-opacity="0.35"/>' +
+      '<line x1="150" y1="20" x2="150" y2="200" stroke="currentColor" stroke-opacity="0.35"/>' +
+      '<path d="M40 50 L150 170 L270 50"/>' +
+      '<circle cx="150" cy="170" r="4" fill="currentColor"/>' +
+      '<text x="156" y="188" font-size="12">2</text>' +
+      '<text x="278" y="164" font-size="12">x</text>' +
+      '<text x="156" y="28" font-size="12">y</text>' +
+      "</svg>";
+  }
+
+  function choose(q, index, exam) {
+    var session = state.session;
+    if (!exam && session.answers[q.id] && session.answers[q.id].checked) return;
+    var correctIndex = q.kind === "tf" ? (q.answer === 1 ? 0 : 1) : q.answer;
+    session.answers[q.id] = { value: String(index), correct: index === correctIndex, checked: !exam, at: Date.now() };
+    save();
+    renderSession();
+  }
+
+  function submitWritten(q, value, exam) {
+    var session = state.session;
+    var ok = fillCorrect(q, value);
+    session.answers[q.id] = { value: value, correct: ok, checked: !exam, at: Date.now() };
+    save();
+    renderSession();
+  }
+
+  function paintHelp(q, answered, exam) {
+    var help = document.getElementById("help");
+    var session = state.session;
+    var html = "";
+    if (!exam && answered && answered.checked && !answered.correct && q.why && q.why.length) {
+      html += '<div class="reveal"><h3>ليش الخيارات الثانية غلط</h3>' + q.why.map(function (line) {
+        return '<p class="why">' + math(line) + "</p>";
+      }).join("") + "</div>";
+    }
+    if (session.hint) html += '<div class="reveal"><h3>تلميح</h3><p>' + math(hintFor(q)) + "</p></div>";
+    if (session.steps) {
+      html += '<div class="reveal"><h3>الحل</h3>' + q.steps.slice(0, session.steps).map(function (step) {
+        return '<div class="step">' + math(step) + "</div>";
+      }).join("") + "</div>";
+    }
+    help.innerHTML = html;
+  }
+
+  function finish() {
+    var session = state.session;
+    var rows = session.ids.map(function (id) {
+      var q = questions.find(function (item) { return item.id === id; });
+      var ans = session.answers[id];
+      var correct = false;
+      if (ans) {
+        if (q.kind === "mcq" || q.kind === "tf") correct = !!ans.correct;
+        else correct = fillCorrect(q, ans.value);
+      }
+      return { id: id, topic: q.topic, correct: correct, value: ans ? ans.value : "" };
+    });
+    var score = rows.filter(function (r) { return r.correct; }).length;
+    var byTopic = {};
+    rows.forEach(function (row) {
+      if (!byTopic[row.topic]) byTopic[row.topic] = { ok: 0, total: 0 };
+      byTopic[row.topic].total += 1;
+      if (row.correct) byTopic[row.topic].ok += 1;
+    });
+    state.last = {
+      score: score,
+      total: rows.length,
+      rows: rows,
+      byTopic: byTopic,
+      mistakes: rows.filter(function (r) { return !r.correct; }).map(function (r) { return r.id; }),
+      mode: session.mode
+    };
+    session.finished = true;
+    save();
+    showResults(state.last);
+  }
+
+  function showResults(result) {
+    var weak = Object.keys(result.byTopic).sort(function (a, b) {
+      return (result.byTopic[a].ok / result.byTopic[a].total) - (result.byTopic[b].ok / result.byTopic[b].total);
+    })[0];
+    view.innerHTML =
+      '<section class="results">' +
+        '<p class="score">' + result.score + " / " + result.total + "</p>" +
+        "<p>الدقة حسب الموضوع</p>" +
+        '<div class="bars" id="bars"></div>' +
+        "<p>" + (result.score === result.total ? "كل المواضيع مكتملة في هذه الجولة." : "أضعف موضوع الآن: <strong>" + topicName(weak) + "</strong>. أعد أسئلته الغلط قبل ما تنتقل.") + "</p>" +
+        '<div class="navrow">' +
+          '<button class="primary" id="retry" type="button">أعد أخطائي</button>' +
+          '<button class="ghost" id="home" type="button">الرئيسية</button>' +
+        "</div>" +
+      "</section>";
+    var bars = document.getElementById("bars");
+    Object.keys(result.byTopic).forEach(function (id) {
+      var item = result.byTopic[id];
+      var pct = Math.round((item.ok / item.total) * 100);
+      var row = document.createElement("div");
+      row.className = "bar";
+      row.innerHTML = "<span><b>" + topicName(id) + "</b><b>" + item.ok + "/" + item.total + "</b></span><i style='width:" + pct + "%'></i>";
+      bars.appendChild(row);
+    });
+    document.getElementById("home").addEventListener("click", startScreen);
+    document.getElementById("retry").addEventListener("click", function () {
+      if (!result.mistakes.length) return startScreen();
+      begin("practice", result.mistakes);
+    });
+  }
+
+  document.getElementById("theme-toggle").addEventListener("click", function () {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    save();
+    applyTheme();
+  });
+
+  applyTheme();
+  startScreen();
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(function () {
+      return navigator.serviceWorker.ready;
+    }).then(function () {
+      document.getElementById("offline-badge").hidden = false;
+    }).catch(function () {});
+  }
+
+  window.MathApp = {
+    answerAll: function () {
+      begin("practice");
+      questions.forEach(function (q) {
+        var session = state.session;
+        session.index = session.ids.indexOf(q.id);
+        if (q.kind === "mcq") choose(q, q.answer, false);
+        else if (q.kind === "tf") choose(q, q.answer === 1 ? 0 : 1, false);
+        else if (q.kind === "self") submitWritten(q, "المجال جميع الأعداد الحقيقية، المدى y>=0", false);
+        else submitWritten(q, (q.accept && q.accept[0]) || "", false);
+      });
+      finish();
+      return state.last;
+    }
+  };
+})();
