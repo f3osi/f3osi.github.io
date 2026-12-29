@@ -11,7 +11,7 @@
       var raw = localStorage.getItem(STORE);
       if (raw) return JSON.parse(raw);
     } catch (err) {}
-    return { theme: "light", session: null, last: null };
+    return { theme: "dark", session: null, last: null };
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) {}
@@ -20,7 +20,7 @@
   function applyTheme() {
     document.documentElement.dataset.theme = state.theme;
     document.getElementById("theme-toggle").textContent = state.theme === "dark" ? "فاتح" : "داكن";
-    document.querySelector('meta[name="theme-color"]').setAttribute("content", state.theme === "dark" ? "#0e1622" : "#f4f0e8");
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", state.theme === "dark" ? "#070614" : "#f6f4ff");
   }
 
   function math(src) {
@@ -77,16 +77,35 @@
     return topic ? topic.rules[0] : "ارجع لتعريف الفكرة قبل الحساب.";
   }
 
+  var TOPIC_COLOR = {
+    sets: "#7c5cff", props: "#12b5d0", rel: "#f59e0b", fn: "#ef5da8",
+    mat: "#3b82f6", cpx: "#14b8a6", poly: "#f97316", rad: "#84cc16"
+  };
+
+  function icon(name) {
+    var paths = {
+      practice: '<path d="M5 19V5h9l5 5v9H5z"/><path d="M14 5v5h5"/>',
+      exam: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M9 3h6"/>',
+      check: '<path d="M5 12l4 4 10-10"/>'
+    };
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths[name] + "</svg>";
+  }
+
+  function topicCount(id) {
+    return questions.filter(function (q) { return id === "all" || q.topic === id; }).length;
+  }
+
   function startScreen() {
     var selected = state.filter || "all";
     view.innerHTML =
       '<section class="hero">' +
+        '<p class="kicker">ورقة المراجعة</p>' +
         "<h1>جاهز للمراجعة</h1>" +
-        "<p>اختَر موضوعًا أو راجع الورقة كاملة. التدريب يعطيك التصحيح فورًا، والاختبار يحفظ الإجابات للنهاية.</p>" +
+        "<p>٥٦ سؤالًا من ورقة ممدوح، مرتبة حسب الموضوع. التدريب يصحح فورًا، والاختبار يعطيك النتيجة في النهاية.</p>" +
         '<div class="topics" id="topics"></div>' +
         '<div class="modes">' +
-          '<button class="mode" id="start-practice" type="button"><strong>تدريب</strong><span>تصحيح فوري، تلميح، وحل خطوة بخطوة.</span></button>' +
-          '<button class="mode exam" id="start-exam" type="button"><strong>اختبار</strong><span>مؤقت، شبكة أسئلة، ثم تقرير النتيجة.</span></button>' +
+          '<button class="mode practice" id="start-practice" type="button"><span class="ico">' + icon("practice") + '</span><strong>تدريب</strong><span>تصحيح فوري، تلميح، وحل خطوة بخطوة.</span></button>' +
+          '<button class="mode exam" id="start-exam" type="button"><span class="ico">' + icon("exam") + '</span><strong>اختبار</strong><span>مؤقت، شبكة أسئلة، ثم تقرير النتيجة.</span></button>' +
         "</div>" +
         '<div class="continue-row" id="continue-row"></div>' +
         '<p class="hint-install">على الآيفون: افتح الصفحة في Safari، اضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية». بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
@@ -97,14 +116,14 @@
     var all = document.createElement("button");
     all.className = "chip" + (selected === "all" ? " is-on" : "");
     all.type = "button";
-    all.textContent = "الكل";
+    all.innerHTML = '<span class="dot" style="background:#7c5cff">∞</span><b>الكل</b><small>' + topicCount("all") + "</small>";
     all.addEventListener("click", function () { state.filter = "all"; save(); startScreen(); });
     box.appendChild(all);
     topics.forEach(function (topic) {
       var chip = document.createElement("button");
       chip.className = "chip" + (selected === topic.id ? " is-on" : "");
       chip.type = "button";
-      chip.textContent = topic.name;
+      chip.innerHTML = '<span class="dot" style="background:' + (TOPIC_COLOR[topic.id] || "#7c5cff") + '">' + topic.icon + '</span><b>' + topic.name + "</b><small>" + topicCount(topic.id) + "</small>";
       chip.addEventListener("click", function () { state.filter = topic.id; save(); startScreen(); });
       box.appendChild(chip);
     });
@@ -178,7 +197,7 @@
       '<div class="quiz-head">' +
         '<button class="ghost" id="back-home" type="button">الرئيسية</button>' +
         '<div class="progress"><i style="width:' + (((session.index) / total) * 100) + '%"></i></div>' +
-        "<span>" + (session.index + 1) + " / " + total + "</span>" +
+        '<span class="count">' + (session.index + 1) + " / " + total + "</span>" +
       "</div>" +
       (exam ? '<div class="exam-bar"><span>الوقت المتبقي ' + formatTime(remain) + '</span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
       '<article class="qcard" id="qcard"></article>' +
@@ -239,7 +258,7 @@
     var card = document.getElementById("qcard");
     var locked = !exam && answered && answered.checked;
     card.innerHTML =
-      '<div class="meta"><span>' + topicName(q.topic) + "</span><span>" + kindLabel(q.kind) + "</span></div>" +
+      '<div class="meta"><span class="pill" style="background:' + (TOPIC_COLOR[q.topic] || "#7c5cff") + '">' + topicName(q.topic) + '</span><span class="kind">' + kindLabel(q.kind) + "</span></div>" +
       '<p class="prompt">' + math(q.prompt) + "</p>" +
       '<div id="body"></div>' +
       (exam ? "" : '<div class="tools">' +
@@ -260,8 +279,10 @@
         btn.className = "choice";
         btn.innerHTML = '<span class="mark">' + (q.kind === "tf" ? (i === 0 ? "✓" : "×") : LETTERS[i]) + "</span><span>" + math(opt) + "</span>";
         if (locked) {
-          if (i === correctIndex) btn.classList.add("is-correct");
-          else if (answered && answered.value === String(i)) btn.classList.add("is-wrong");
+          if (i === correctIndex) {
+            btn.classList.add("is-correct");
+            btn.insertAdjacentHTML("beforeend", '<span class="pop">' + icon("check") + "</span>");
+          } else if (answered && answered.value === String(i)) btn.classList.add("is-wrong");
         } else if (exam && answered && answered.value === String(i)) {
           btn.classList.add("is-picked");
         }
@@ -378,8 +399,8 @@
     }
     if (session.hint) html += '<div class="reveal"><h3>تلميح</h3><p>' + math(hintFor(q)) + "</p></div>";
     if (session.steps) {
-      html += '<div class="reveal"><h3>الحل</h3>' + q.steps.slice(0, session.steps).map(function (step) {
-        return '<div class="step">' + math(step) + "</div>";
+      html += '<div class="reveal"><h3>الحل</h3>' + q.steps.slice(0, session.steps).map(function (step, i) {
+        return '<div class="step"><span class="n">' + (i + 1) + "</span><div>" + math(step) + "</div></div>";
       }).join("") + "</div>";
     }
     help.innerHTML = html;
@@ -421,8 +442,11 @@
     var weak = Object.keys(result.byTopic).sort(function (a, b) {
       return (result.byTopic[a].ok / result.byTopic[a].total) - (result.byTopic[b].ok / result.byTopic[b].total);
     })[0];
+    var pct = result.total ? result.score / result.total : 0;
+    var offset = (440 * (1 - pct)).toFixed(1);
     view.innerHTML =
-      '<section class="results">' +
+      '<section class="results' + (pct >= 0.8 ? " is-high" : "") + '">' +
+        '<div class="ring-wrap"><svg class="ring" viewBox="0 0 160 160" style="--offset:' + offset + '"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b74ff"/><stop offset="1" stop-color="#3ee0f0"/></linearGradient></defs><circle class="track" cx="80" cy="80" r="70"/><circle class="value" cx="80" cy="80" r="70"/></svg></div>' +
         '<p class="score">' + result.score + " / " + result.total + "</p>" +
         "<p>الدقة حسب الموضوع</p>" +
         '<div class="bars" id="bars"></div>' +
