@@ -588,7 +588,7 @@ html[data-theme="light"] .theme-icon {
   inset: 0;
   z-index: 90;
   pointer-events: none;
-  background: var(--floor);
+  background: var(--veil, var(--floor));
   clip-path: circle(0px at var(--tx) var(--ty));
   transition: clip-path 0.7s var(--ease);
 }
@@ -1197,6 +1197,11 @@ body[data-mood="tiktok"] .logo-echo-b {
 
 html[data-theme="light"] .platform-handle {
   color: color-mix(in srgb, var(--copy) 88%, var(--ice));
+}
+
+html[data-theme="light"] .platform-name,
+html[data-theme="light"] .presence-kicker {
+  color: color-mix(in srgb, var(--brand) 62%, var(--title));
 }
 
 html[data-theme="light"] .profile-card {
@@ -2246,6 +2251,34 @@ html[data-theme="light"] .presence-card {
 
 html[data-theme="light"] .presence-bar {
   background: rgba(16, 18, 22, 0.1);
+}
+
+.presence-times {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 520;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.presence-elapsed,
+.presence-duration {
+  min-width: 3.2em;
+}
+
+.presence-duration {
+  text-align: right;
+}
+
+html[data-theme="light"] .presence-times {
+  color: color-mix(in srgb, var(--muted) 88%, var(--title));
 }
 
 #discord.has-presence .logo-stage,

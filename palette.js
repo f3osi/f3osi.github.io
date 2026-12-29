@@ -168,11 +168,19 @@
     var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     apply(lerpPalette(from, to, e));
     if (t < 1) tween = requestAnimationFrame(step);
-    else tween = 0;
+    else {
+      tween = 0;
+      if (!album) {
+        clearPaint(document.documentElement);
+        clearPaint(document.body);
+        if (window.Field && window.Field.setPalette) window.Field.setPalette(null);
+        if (window.Stage && window.Stage.setPalette) window.Stage.setPalette(null);
+      }
+    }
   }
 
   function readCurrent() {
-    var styles = getComputedStyle(document.documentElement);
+    var styles = getComputedStyle(document.body);
     return {
       glow: parseColor(styles.getPropertyValue("--glow")) || defaultPalette().glow,
       ice: parseColor(styles.getPropertyValue("--ice")) || defaultPalette().ice,
@@ -183,20 +191,31 @@
     };
   }
 
+  function paint(node, palette) {
+    node.style.setProperty("--glow", rgb(palette.glow));
+    node.style.setProperty("--ice", rgb(palette.ice));
+    node.style.setProperty("--mood-a", rgb(palette.moodA));
+    node.style.setProperty("--mood-b", rgb(palette.moodB));
+    node.style.setProperty("--brand", rgb(palette.brand));
+  }
+
+  function clearPaint(node) {
+    node.style.removeProperty("--glow");
+    node.style.removeProperty("--ice");
+    node.style.removeProperty("--mood-a");
+    node.style.removeProperty("--mood-b");
+    node.style.removeProperty("--brand");
+  }
+
   function apply(palette) {
-    var root = document.documentElement;
-    root.style.setProperty("--glow", rgb(palette.glow));
-    root.style.setProperty("--ice", rgb(palette.ice));
-    root.style.setProperty("--mood-a", rgb(palette.moodA));
-    root.style.setProperty("--mood-b", rgb(palette.moodB));
-    if (document.body.dataset.mood === "spotify" || document.body.dataset.mood === "hero" || album) {
-      root.style.setProperty("--brand", rgb(palette.brand));
-    }
+    paint(document.documentElement, palette);
+    paint(document.body, palette);
+    var tinted = Boolean(album) || Boolean(tween);
     if (window.Field && window.Field.setPalette) {
-      window.Field.setPalette(album ? { a: palette.moodA, b: palette.moodB } : null);
+      window.Field.setPalette(tinted ? { a: palette.moodA, b: palette.moodB } : null);
     }
     if (window.Stage && window.Stage.setPalette) {
-      window.Stage.setPalette(album ? palette : null);
+      window.Stage.setPalette(tinted ? palette : null);
     }
   }
 

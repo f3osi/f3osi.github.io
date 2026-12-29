@@ -141,10 +141,10 @@
         ],
         spotify: {
           track_id: "6RktYGSRnCIss0xc9vy2Eo",
-          song: "A Final Sacrifice",
-          artist: "Luke Richards",
-          album: "Absolution",
-          album_art_url: "https://i.scdn.co/image/ab67616d0000b273a7f8584066a6fac357451341",
+          song: "Lover",
+          artist: "Taylor Swift",
+          album: "Lover",
+          album_art_url: "https://i.scdn.co/image/ab67616d0000b273e787cffec20aa2a396a61647",
           timestamps: { start: now - 52000, end: now + 148000 },
         },
       },
@@ -615,6 +615,16 @@
     var fill = el("i", "presence-bar-fill");
     bar.appendChild(fill);
     meta.appendChild(bar);
+    if (track.start && track.end) {
+      var times = el("div", "presence-times");
+      var elapsed = el("span", "presence-elapsed");
+      var duration = el("span", "presence-duration");
+      elapsed.textContent = formatClock(0);
+      duration.textContent = formatClock(track.end - track.start);
+      times.appendChild(elapsed);
+      times.appendChild(duration);
+      meta.appendChild(times);
+    }
     card.appendChild(meta);
     card._spotify = track;
     return card;
@@ -663,9 +673,21 @@
       var fill = card.querySelector(".presence-bar-fill");
       if (!track || !fill || !track.start || !track.end) return;
       var span = track.end - track.start;
-      var p = Math.max(0, Math.min(1, (now - track.start) / span));
+      var played = Math.max(0, Math.min(span, now - track.start));
+      var p = span ? played / span : 0;
       fill.style.transform = "scaleX(" + p.toFixed(4) + ")";
+      var elapsed = card.querySelector(".presence-elapsed");
+      var duration = card.querySelector(".presence-duration");
+      if (elapsed) elapsed.textContent = formatClock(played);
+      if (duration) duration.textContent = formatClock(span);
     });
+  }
+
+  function formatClock(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    var minutes = Math.floor(total / 60);
+    var seconds = total % 60;
+    return minutes + ":" + pad(seconds);
   }
 
   function formatElapsed(ms) {

@@ -903,14 +903,14 @@
     }
     const veil = document.createElement("div");
     veil.className = "theme-veil";
-    veil.style.setProperty("--tx", x + "px");
-    veil.style.setProperty("--ty", y + "px");
-    veil.style.setProperty("--tr", radius + "px");
+    veil.style.setProperty("--veil", next === "light" ? "#eff5fe" : "#010103");
+    veil.style.clipPath = "circle(0px at " + x + "px " + y + "px)";
     document.body.appendChild(veil);
     window.requestAnimationFrame(function () {
       veil.classList.add("is-on");
+      veil.style.clipPath = "circle(" + radius + "px at " + x + "px " + y + "px)";
     });
-    window.setTimeout(apply, 280);
+    window.setTimeout(apply, 620);
     window.setTimeout(function () {
       veil.remove();
     }, 780);
