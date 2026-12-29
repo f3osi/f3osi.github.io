@@ -26,7 +26,7 @@
   var SVG = "http://www.w3.org/2000/svg";
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var entriesRoot = document.getElementById("entries");
-  var finale = document.getElementById("finale");
+  var closing = document.getElementById("closing");
   var rail = document.getElementById("rail");
   var railFill = document.getElementById("rail-fill");
   var railDot = document.getElementById("rail-dot");
@@ -476,73 +476,34 @@
     entriesRoot.appendChild(item);
   }
 
-  function addStat(value, label) {
-    var box = document.createElement("div");
-    box.className = "stat";
-    var num = document.createElement("b");
-    num.textContent = value;
-    var cap = document.createElement("span");
-    cap.textContent = label;
-    box.appendChild(num);
-    box.appendChild(cap);
-    return box;
-  }
-
-  function renderFinale(list) {
-    finale.textContent = "";
-    var kicker = document.createElement("p");
-    kicker.className = "finale-kicker";
-    kicker.textContent = "The year, kept";
-    var title = document.createElement("h2");
-    title.textContent = "What 2026 held";
-    var stats = document.createElement("div");
-    stats.className = "stats";
-    var days = {};
-    var seconds = 0;
-    var counts = {};
-    for (var i = 0; i < list.length; i++) {
-      days[list[i].date] = true;
-      seconds += parseCall(list[i].callTime);
-      for (var p = 0; p < list[i].people.length; p++) {
-        counts[list[i].people[p]] = (counts[list[i].people[p]] || 0) + 1;
-      }
+  function renderClosing() {
+    closing.textContent = "";
+    var line = document.createElement("p");
+    line.className = "closing-line";
+    line.setAttribute("aria-label", "see u in 2027 🤍");
+    var phrase = "see u in 2027 ";
+    for (var i = 0; i < phrase.length; i++) {
+      var glyph = document.createElement("span");
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = phrase.charAt(i) === " " ? "\u00a0" : phrase.charAt(i);
+      line.appendChild(glyph);
     }
-    var hours = Math.floor(seconds / 3600);
-    var mins = Math.floor((seconds % 3600) / 60);
-    stats.appendChild(addStat(String(Object.keys(days).length), "Days captured"));
-    stats.appendChild(addStat(String(list.length), "Moments"));
-    stats.appendChild(addStat(hours + "h " + mins + "m", "In calls"));
-    var appears = document.createElement("div");
-    appears.className = "appears";
-    var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
-    for (var n = 0; n < names.length; n++) {
-      var row = document.createElement("div");
-      row.className = "appear";
-      var chip = document.createElement("span");
-      chip.className = "chip";
-      chip.dataset.person = names[n];
-      var mono = document.createElement("span");
-      mono.className = "mono";
-      mono.textContent = names[n].charAt(0);
-      var label = document.createElement("span");
-      label.textContent = names[n];
-      chip.appendChild(mono);
-      chip.appendChild(label);
-      var count = document.createElement("b");
-      count.textContent = String(counts[names[n]]);
-      var cap = document.createElement("span");
-      cap.textContent = "Appearances";
-      var text = document.createElement("div");
-      text.appendChild(count);
-      text.appendChild(cap);
-      row.appendChild(chip);
-      row.appendChild(text);
-      appears.appendChild(row);
-    }
-    finale.appendChild(kicker);
-    finale.appendChild(title);
-    finale.appendChild(stats);
-    finale.appendChild(appears);
+    var heart = document.createElement("span");
+    heart.className = "closing-heart";
+    heart.setAttribute("aria-hidden", "true");
+    var heartSvg = document.createElementNS(SVG, "svg");
+    heartSvg.setAttribute("viewBox", "0 0 24 24");
+    heartSvg.setAttribute("aria-hidden", "true");
+    var heartPath = document.createElementNS(SVG, "path");
+    heartPath.setAttribute("d", "M12 20.2S4.6 15.4 4.6 10.2A3.9 3.9 0 0 1 12 8.1a3.9 3.9 0 0 1 7.4 2.1c0 5.2-7.4 10-7.4 10Z");
+    heartSvg.appendChild(heartPath);
+    heart.appendChild(heartSvg);
+    line.appendChild(heart);
+    var rule = document.createElement("i");
+    rule.className = "closing-rule";
+    rule.setAttribute("aria-hidden", "true");
+    closing.appendChild(line);
+    closing.appendChild(rule);
   }
 
   function drawLine() {
@@ -670,13 +631,21 @@
       if (call) bindCallCounter(gsap, node, call);
     }
 
-    gsap.from(".finale-kicker, .finale h2, .stat, .appear", {
-      y: 24,
+    gsap.from(".closing-line span", {
+      y: 36,
       opacity: 0,
-      duration: 0.8,
-      stagger: 0.06,
+      duration: 0.85,
+      stagger: 0.045,
+      ease: "power4.out",
+      scrollTrigger: { trigger: closing, start: "top 74%" },
+    });
+    gsap.from(".closing-rule", {
+      scaleX: 0,
+      opacity: 0,
+      duration: 1.1,
+      delay: 0.35,
       ease: "power3.out",
-      scrollTrigger: { trigger: finale, start: "top 84%" },
+      scrollTrigger: { trigger: closing, start: "top 74%" },
     });
   }
 
@@ -748,7 +717,7 @@
       }
       addEntry(list[i], i);
     }
-    renderFinale(list);
+    renderClosing();
     if (list[0]) setAurora(list[0]);
     animateIn();
     drawLine();
@@ -759,7 +728,7 @@
   window.addEventListener("scroll", requestDraw, { passive: true });
   window.addEventListener("resize", requestDraw);
 
-  fetch("data.json?v=20261229s", { credentials: "same-origin" })
+  fetch("data.json?v=20261229t", { credentials: "same-origin" })
     .then(function (response) {
       if (!response.ok) throw new Error("bad status");
       return response.json();
