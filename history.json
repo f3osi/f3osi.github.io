@@ -1,0 +1,41 @@
+{
+  "updated_at": 1798505676780,
+  "tracks": [
+    {
+      "track_id": "1aDklx1GaBqHFowCzz63wU",
+      "song": "The Night King",
+      "artist": "Ramin Djawadi",
+      "album": "Game Of Thrones: Season 8 (Music from the HBO Series)",
+      "album_art_url": "https://i.scdn.co/image/ab67616d0000b27317824e10c8e26b9c7563eea3",
+      "started_at": 1798504803459
+    },
+    {
+      "track_id": "2vCGb0Sr5ismOhXPliKLRW",
+      "song": "Van Gogh",
+      "artist": "Virginio Aiello",
+      "album": "Van Gogh",
+      "album_art_url": "https://i.scdn.co/image/ab67616d0000b273ed9d9414970d2e3e2c8a15b3",
+      "started_at": 1798502103459
+    }
+  ],
+  "week": [
+    {
+      "track_id": "1aDklx1GaBqHFowCzz63wU",
+      "song": "The Night King",
+      "artist": "Ramin Djawadi",
+      "album": "Game Of Thrones: Season 8 (Music from the HBO Series)",
+      "album_art_url": "https://i.scdn.co/image/ab67616d0000b27317824e10c8e26b9c7563eea3",
+      "started_at": 1798504803459,
+      "count": 1
+    },
+    {
+      "track_id": "2vCGb0Sr5ismOhXPliKLRW",
+      "song": "Van Gogh",
+      "artist": "Virginio Aiello",
+      "album": "Van Gogh",
+      "album_art_url": "https://i.scdn.co/image/ab67616d0000b273ed9d9414970d2e3e2c8a15b3",
+      "started_at": 1798502103459,
+      "count": 1
+    }
+  ]
+}
