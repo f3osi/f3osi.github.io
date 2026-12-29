@@ -9,8 +9,8 @@
     12: "#ff4d57"
   };
   var AVATARS = {
-    Mamdoh: "img/avatars/mamdoh.png?v=20261229mood11",
-    Nawaf: "img/avatars/nawaf.png?v=20261229mood11"
+    Mamdoh: "img/avatars/mamdoh.png?v=20261229perf2",
+    Nawaf: "img/avatars/nawaf.png?v=20261229perf2"
   };
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var desktop = window.matchMedia("(min-width: 900px) and (pointer: fine)").matches;
@@ -27,6 +27,9 @@
   var moments = [];
   var lightboxIndex = 0;
   var lenis = null;
+  var refreshTimer = 0;
+  var spineQueued = false;
+  var spineBox = { start: 0, height: 1 };
   var ambient = [255, 30, 45];
   var cursorX = window.innerWidth / 2;
   var cursorY = window.innerHeight / 2;
@@ -145,6 +148,7 @@
       thumb.src = entry.img;
       thumb.alt = "";
       thumb.loading = "lazy";
+      thumb.decoding = "async";
       monthSection.querySelector(".month-thumbs").appendChild(thumb);
 
       var node = document.createElement("span");
@@ -173,7 +177,7 @@
       img.src = entry.img;
       img.addEventListener("load", function () {
         placeNodes();
-        if (window.ScrollTrigger) ScrollTrigger.refresh();
+        scheduleRefresh();
       });
       var sheen = document.createElement("span");
       sheen.className = "sheen";
@@ -231,12 +235,33 @@
     });
   }
 
+  function paintHeroGlow() {
+    var title = document.querySelector(".hero-title");
+    if (!title || title.querySelector(".hero-glow-text")) return;
+    var glow = document.createElement("div");
+    glow.className = "hero-glow-text";
+    glow.setAttribute("aria-hidden", "true");
+    var name = document.querySelector(".hero-name");
+    var year = document.querySelector(".hero-year");
+    var nameLine = document.createElement("span");
+    var yearLine = document.createElement("span");
+    nameLine.className = "hero-glow-name";
+    yearLine.className = "hero-glow-year";
+    name.querySelectorAll(".glyph").forEach(function (glyph) { nameLine.appendChild(glyph.cloneNode(true)); });
+    year.querySelectorAll(".glyph").forEach(function (glyph) { yearLine.appendChild(glyph.cloneNode(true)); });
+    glow.appendChild(nameLine);
+    glow.appendChild(document.createElement("span")).className = "hero-glow-rule";
+    glow.appendChild(yearLine);
+    title.insertBefore(glow, title.firstChild);
+  }
+
   function heroIntro() {
     var name = document.querySelector(".hero-name");
     var year = document.querySelector(".hero-year");
     splitTitle(name, "f3osi");
     splitTitle(year, "2026");
-    startHeroDust();
+    paintHeroGlow();
+    if (!desktop) startHeroDust();
     if (reduceMotion || !window.gsap) return;
     var glyphs = document.querySelectorAll(".hero-title .glyph");
     gsap.set(glyphs, { y: 70, rotateX: -70, opacity: 0, transformOrigin: "50% 100%" });
@@ -292,49 +317,77 @@
 
   function setAmbient(rgb) {
     if (!rgb) return;
+    if (ambient[0] === rgb[0] && ambient[1] === rgb[1] && ambient[2] === rgb[2]) return;
     ambient = rgb;
     document.documentElement.style.setProperty("--ambient", rgb.join(","));
+    if (window.TimelineGL && window.TimelineGL.markAmbient) window.TimelineGL.markAmbient();
   }
 
-  function spineMetrics() {
+  function scheduleRefresh() {
+    if (!window.ScrollTrigger) return;
+    window.clearTimeout(refreshTimer);
+    refreshTimer = window.setTimeout(function () {
+      placeNodes();
+      cacheSpine();
+      ScrollTrigger.refresh();
+    }, 180);
+  }
+
+  function cacheSpine() {
     var reel = document.getElementById("reel");
+    if (!reel) return spineBox;
     var rect = reel.getBoundingClientRect();
-    var start = window.scrollY + rect.top;
-    var height = Math.max(1, ending.offsetTop + 8);
-    spine.style.height = height + "px";
+    spineBox.start = window.scrollY + rect.top;
+    spineBox.height = Math.max(1, ending.offsetTop + 8);
+    spine.style.height = spineBox.height + "px";
     spine.style.bottom = "auto";
-    return { start: start, height: height };
+    moments.forEach(function (moment) {
+      var articleRect = moment.article.getBoundingClientRect();
+      moment.docTop = window.scrollY + articleRect.top;
+      moment.docHeight = articleRect.height;
+      moment.nodeDoc = window.scrollY + moment.node.getBoundingClientRect().top;
+    });
+    spineBox.endingTop = window.scrollY + ending.getBoundingClientRect().top;
+    return spineBox;
   }
 
   function updateSpine() {
-    var m = spineMetrics();
     var view = window.scrollY + window.innerHeight * 0.52;
-    var progress = (view - m.start) / Math.max(1, m.height);
+    var progress = (view - spineBox.start) / Math.max(1, spineBox.height);
     progress = Math.max(0, Math.min(1, progress));
-    var y = progress * m.height;
+    var y = progress * spineBox.height;
     spineFill.style.height = y + "px";
     comet.style.top = y + "px";
 
-    var head = comet.getBoundingClientRect().top;
-    moments.forEach(function (moment) {
-      if (moment.lit) return;
-      var shotRect = moment.shot.getBoundingClientRect();
-      var nodeTop = moment.node.getBoundingClientRect().top;
-      var onScreen = shotRect.top < window.innerHeight * 0.88 && shotRect.bottom > window.innerHeight * 0.08;
-      if (onScreen || head >= nodeTop - 12) ignite(moment);
-    });
-
+    var head = spineBox.start + y;
     var active = null;
     moments.forEach(function (moment) {
-      var rect = moment.article.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.62 && rect.bottom > window.innerHeight * 0.28) active = moment;
+      if (!moment.lit) {
+        var nodeTop = moment.nodeDoc || 0;
+        var articleTop = moment.docTop || 0;
+        var onScreen = articleTop < window.scrollY + window.innerHeight * 0.88
+          && articleTop + (moment.docHeight || 0) > window.scrollY + window.innerHeight * 0.08;
+        if (onScreen || head >= nodeTop - 12) ignite(moment);
+      }
+      var top = moment.docTop || 0;
+      var bottom = top + (moment.docHeight || 0);
+      if (top < window.scrollY + window.innerHeight * 0.62 && bottom > window.scrollY + window.innerHeight * 0.28) active = moment;
     });
     if (active && active.entry.palette && active.entry.palette[0]) setAmbient(active.entry.palette[0]);
 
-    if (ending.getBoundingClientRect().top < window.innerHeight * 0.72) {
+    if (!endingDone && (spineBox.endingTop || 0) < window.scrollY + window.innerHeight * 0.72) {
       revealEnding();
     }
     comet.style.opacity = endingDone ? "0" : "1";
+  }
+
+  function queueSpine() {
+    if (spineQueued) return;
+    spineQueued = true;
+    requestAnimationFrame(function () {
+      spineQueued = false;
+      updateSpine();
+    });
   }
 
   function rollDate(article) {
@@ -377,7 +430,6 @@
       rotateX: 10,
       scale: 0.84,
       opacity: 0,
-      filter: "blur(18px)",
       clipPath: fromRight ? "inset(8% 0 8% 100%)" : "inset(8% 100% 8% 0)"
     }, {
       x: 0,
@@ -386,7 +438,6 @@
       rotateX: 0,
       scale: 1,
       opacity: 1,
-      filter: "blur(0px)",
       clipPath: "inset(0% 0% 0% 0%)",
       duration: 1.15,
       ease: "power3.out"
@@ -430,10 +481,11 @@
           start: "top top",
           end: "+=115%",
           pin: true,
-          scrub: 0.7
+          scrub: 0.7,
+          fastScrollEnd: true
         }
       })
-        .to("#hero-stage", { scale: 1.55, opacity: 0, filter: "blur(10px)", ease: "none" }, 0)
+        .to("#hero-stage", { scale: 1.55, opacity: 0, ease: "none" }, 0)
         .to("#hero-depth", { scale: 1.8, opacity: 0, ease: "none" }, 0)
         .to("#hero-dust", { opacity: 0, ease: "none" }, 0);
     }
@@ -460,6 +512,7 @@
           end: function () { return "+=" + Math.max(window.innerHeight * 0.9, distance()); },
           pin: true,
           scrub: 0.65,
+          fastScrollEnd: true,
           invalidateOnRefresh: true,
           onEnter: function () { document.documentElement.style.setProperty("--month", glow); },
           onEnterBack: function () { document.documentElement.style.setProperty("--month", glow); }
@@ -467,19 +520,6 @@
       });
     });
 
-    moments.forEach(function (moment) {
-      if (!desktop) return;
-      gsap.to(moment.glow, {
-        y: -36,
-        ease: "none",
-        scrollTrigger: { trigger: moment.article, start: "top bottom", end: "bottom top", scrub: 0.6 }
-      });
-      gsap.to(moment.article.querySelector(".side"), {
-        y: -22,
-        ease: "none",
-        scrollTrigger: { trigger: moment.article, start: "top bottom", end: "bottom top", scrub: 0.6 }
-      });
-    });
   }
 
   var endingDone = false;
@@ -510,7 +550,7 @@
     ctx.fillText("see u in 2027", canvas.width / 2, canvas.height / 2);
     var pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     var targets = [];
-    var step = canvas.width > 900 ? 5 : 4;
+    var step = canvas.width > 900 ? 8 : 6;
     for (var y = 0; y < canvas.height; y += step) {
       for (var x = 0; x < canvas.width; x += step) {
         if (pixels[(y * canvas.width + x) * 4 + 3] > 80) targets.push({ x: x, y: y });
@@ -550,7 +590,7 @@
   function burst(node) {
     if (reduceMotion) return;
     var rect = node.getBoundingClientRect();
-    for (var i = 0; i < 16; i++) {
+    for (var i = 0; i < 8; i++) {
       sparks.push({
         x: rect.left + rect.width / 2,
         y: rect.top + rect.height / 2,
@@ -563,7 +603,10 @@
 
   function startMotes() {
     var canvas = document.getElementById("motes");
-    if (!canvas || reduceMotion) return;
+    if (!canvas || reduceMotion || desktop || window.TimelineGL) {
+      if (canvas) canvas.style.display = "none";
+      return;
+    }
     var ctx = canvas.getContext("2d");
     var motes = [];
     function resize() {
@@ -632,63 +675,81 @@
   function bindPointer() {
     if (!desktop || reduceMotion) return;
     document.body.classList.add("has-cursor");
+    var hotShot = null;
+    var pointerDirty = false;
     window.addEventListener("pointermove", function (event) {
       pointerX = event.clientX;
       pointerY = event.clientY;
-      var hot = event.target.closest && event.target.closest(".shot, a, button");
-      cursor.classList.toggle("is-hot", Boolean(event.target.closest && event.target.closest(".shot")));
-      if (hot) cursor.classList.add("is-hot");
-
-      var depth = document.getElementById("hero-depth");
-      var heroStage = document.getElementById("hero-stage");
-      if (depth && window.scrollY < window.innerHeight) {
-        var nx = (event.clientX / window.innerWidth - 0.5);
-        var ny = (event.clientY / window.innerHeight - 0.5);
-        depth.style.transform = "translate3d(" + (nx * -28).toFixed(1) + "px," + (ny * -18).toFixed(1) + "px,0)";
-        heroStage.style.transform = "";
-      }
-
-      moments.forEach(function (moment) {
-        var rect = moment.frame.getBoundingClientRect();
-        var inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-        moment.shot.classList.toggle("is-hot", inside);
-        if (!inside) {
-          moment.frame.style.setProperty("--tilt-x", "0deg");
-          moment.frame.style.setProperty("--tilt-y", "0deg");
-          return;
-        }
-        var dx = (event.clientX - (rect.left + rect.width / 2)) / rect.width;
-        var dy = (event.clientY - (rect.top + rect.height / 2)) / rect.height;
-        moment.frame.style.setProperty("--tilt-y", (dx * 10).toFixed(2) + "deg");
-        moment.frame.style.setProperty("--tilt-x", (-dy * 8).toFixed(2) + "deg");
-        moment.frame.style.setProperty("--sheen-x", ((event.clientX - rect.left) / rect.width * 100).toFixed(1) + "%");
-        moment.frame.style.setProperty("--sheen-y", ((event.clientY - rect.top) / rect.height * 100).toFixed(1) + "%");
-      });
+      pointerDirty = true;
+      var shot = event.target.closest && event.target.closest(".shot");
+      cursor.classList.toggle("is-hot", Boolean(shot));
     }, { passive: true });
 
     function follow() {
-      cursorX += (pointerX - cursorX) * 0.22;
-      cursorY += (pointerY - cursorY) * 0.22;
+      cursorX += (pointerX - cursorX) * 0.28;
+      cursorY += (pointerY - cursorY) * 0.28;
       cursor.style.transform = "translate3d(" + cursorX.toFixed(1) + "px," + cursorY.toFixed(1) + "px,0)";
-      requestAnimationFrame(follow);
+      if (!pointerDirty) return;
+      pointerDirty = false;
+      var depth = document.getElementById("hero-depth");
+      if (depth && window.scrollY < window.innerHeight) {
+        var nx = (pointerX / window.innerWidth - 0.5);
+        var ny = (pointerY / window.innerHeight - 0.5);
+        depth.style.transform = "translate3d(" + (nx * -28).toFixed(1) + "px," + (ny * -18).toFixed(1) + "px,0)";
+      }
+      var nextHot = null;
+      moments.forEach(function (moment) {
+        if (!moment.lit) return;
+        var top = (moment.docTop || 0) - window.scrollY;
+        if (top + (moment.docHeight || 0) < 0 || top > window.innerHeight) return;
+        var rect = moment.frameRect;
+        if (!rect) {
+          var box = moment.frame.getBoundingClientRect();
+          rect = { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+          moment.frameRect = rect;
+        }
+        var inside = pointerX >= rect.left && pointerX <= rect.right && pointerY >= rect.top && pointerY <= rect.bottom;
+        if (!inside) return;
+        nextHot = moment;
+        var dx = (pointerX - (rect.left + rect.width / 2)) / rect.width;
+        var dy = (pointerY - (rect.top + rect.height / 2)) / rect.height;
+        moment.frame.style.setProperty("--tilt-y", (dx * 8).toFixed(2) + "deg");
+        moment.frame.style.setProperty("--tilt-x", (-dy * 6).toFixed(2) + "deg");
+        moment.frame.style.setProperty("--sheen-x", ((pointerX - rect.left) / rect.width * 100).toFixed(1) + "%");
+        moment.frame.style.setProperty("--sheen-y", ((pointerY - rect.top) / rect.height * 100).toFixed(1) + "%");
+      });
+      if (hotShot && hotShot !== nextHot) {
+        hotShot.shot.classList.remove("is-hot");
+        hotShot.frame.style.setProperty("--tilt-x", "0deg");
+        hotShot.frame.style.setProperty("--tilt-y", "0deg");
+      }
+      if (nextHot) nextHot.shot.classList.add("is-hot");
+      hotShot = nextHot;
     }
-    requestAnimationFrame(follow);
+
+    if (window.gsap) gsap.ticker.add(follow);
+    else requestAnimationFrame(function loop() { follow(); requestAnimationFrame(loop); });
   }
 
   function bindVelocity() {
     if (reduceMotion || !window.gsap) return;
     var last = window.scrollY;
     var skew = 0;
+    var frames = 0;
     gsap.ticker.add(function () {
+      frames += 1;
+      if (frames % 2) return;
+      if (document.documentElement.dataset.quality === "3") return;
       var y = window.scrollY;
-      var target = Math.max(-4.2, Math.min(4.2, (y - last) * 0.04));
+      var target = Math.max(-2.2, Math.min(2.2, (y - last) * 0.03));
       last = y;
       skew += (target - skew) * 0.18;
       if (Math.abs(target) < 0.01 && Math.abs(skew) < 0.03) skew = 0;
+      var skewText = skew.toFixed(2) + "deg";
       moments.forEach(function (moment) {
-        var rect = moment.article.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > window.innerHeight) return;
-        moment.frame.style.setProperty("--skew", skew.toFixed(2) + "deg");
+        var top = (moment.docTop || 0) - window.scrollY;
+        if (top + (moment.docHeight || 0) < 0 || top > window.innerHeight) return;
+        moment.frame.style.setProperty("--skew", skewText);
       });
     });
   }
@@ -766,11 +827,15 @@
         requestAnimationFrame(raf);
       }
       lenis.on("scroll", function () {
+        moments.forEach(function (moment) { moment.frameRect = null; });
         if (window.ScrollTrigger) ScrollTrigger.update();
-        updateSpine();
+        queueSpine();
       });
     }
-    window.addEventListener("scroll", updateSpine, { passive: true });
+    window.addEventListener("scroll", function () {
+      moments.forEach(function (moment) { moment.frameRect = null; });
+      queueSpine();
+    }, { passive: true });
     var cue = document.querySelector(".hero-cue");
     if (cue) {
       cue.addEventListener("click", function (event) {
@@ -783,14 +848,17 @@
     }
     window.addEventListener("resize", function () {
       placeNodes();
+      cacheSpine();
       updateSpine();
-      if (window.ScrollTrigger) ScrollTrigger.refresh();
+      scheduleRefresh();
     });
     placeNodes();
+    cacheSpine();
     window.addEventListener("load", function () {
       placeNodes();
+      cacheSpine();
       updateSpine();
-      if (window.ScrollTrigger) ScrollTrigger.refresh();
+      scheduleRefresh();
     });
     updateSpine();
   }
@@ -915,13 +983,16 @@
   bindSound();
   startFlicker();
   runLoader(function () { heroIntro(); });
-  fetch("data.json?v=20261229mood11")
+  fetch("data.json?v=20261229perf2")
     .then(function (res) { return res.json(); })
     .then(function (data) {
       build(data);
       prepareHidden();
       placeNodes();
-      if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
+      if (window.gsap && window.ScrollTrigger) {
+        gsap.registerPlugin(ScrollTrigger);
+        ScrollTrigger.config({ limitCallbacks: true, ignoreMobileResize: true });
+      }
       setupSequences();
       startScroll();
       startMotes();

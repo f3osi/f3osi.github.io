@@ -10,21 +10,41 @@ import * as THREE from "../vendor/three/three.module.js";
 
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      alpha: false,
+      antialias: false,
+      powerPreference: "high-performance",
+      stencil: false,
+      depth: false
+    });
   } catch (err) {
     return;
   }
   if (!renderer.getContext()) return;
 
-  var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  renderer.setPixelRatio(dpr);
-  renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0x0a0506, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+  var quality = 0;
+  var fogScale = 0.5;
+  var fogFrame = 0;
+  var fogDirty = true;
+  var rgbSplit = true;
+  var particlesOn = true;
   var bgScene = new THREE.Scene();
   var bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   var photoScene = new THREE.Scene();
   var photoCamera = new THREE.OrthographicCamera(0, 1, 0, -1, -160, 160);
+  var copyScene = new THREE.Scene();
+  var copyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  var fogTarget = new THREE.WebGLRenderTarget(2, 2, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: false,
+    stencilBuffer: false
+  });
 
   var bgUniforms = {
     uTime: { value: 0 },
@@ -38,9 +58,10 @@ import * as THREE from "../vendor/three/three.module.js";
   var bgMat = new THREE.ShaderMaterial({
     uniforms: bgUniforms,
     depthWrite: false,
+    depthTest: false,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: [
-      "precision highp float;",
+      "precision mediump float;",
       "varying vec2 vUv;",
       "uniform float uTime;",
       "uniform vec2 uMouse;",
@@ -58,7 +79,7 @@ import * as THREE from "../vendor/three/three.module.js";
       "}",
       "float fbm(vec2 p){",
       "  float v = 0.0; float a = 0.5;",
-      "  for(int i = 0; i < 5; i++){ v += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; }",
+      "  for(int i = 0; i < 2; i++){ v += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; }",
       "  return v;",
       "}",
       "void main(){",
@@ -68,28 +89,26 @@ import * as THREE from "../vendor/three/three.module.js";
       "  float n = fbm(uv * 2.4 + vec2(t, -t * 0.6) + m + uScroll * 0.15);",
       "  float n2 = fbm(uv * 3.6 - vec2(t * 0.7, t) - m);",
       "  float band = smoothstep(0.22, 0.88, n) * smoothstep(0.12, 0.92, n2);",
-      "  float haze = fbm(uv * 1.4 + vec2(0.0, t * 0.4));",
       "  vec3 base = mix(vec3(0.028, 0.012, 0.016), vec3(0.965, 0.945, 0.945), uLight);",
       "  vec3 aurora = mix(uColor, uColor2, n2);",
       "  vec3 col = mix(base, aurora, band * mix(0.28, 0.16, uLight));",
-      "  col += aurora * haze * mix(0.10, 0.05, uLight);",
+      "  col += aurora * n * mix(0.10, 0.05, uLight);",
       "  float fogBand = fbm(vec2(uv.x * 1.6 + t * 0.8, uv.y * 2.6 - t * 0.35));",
-      "  float fogBand2 = fbm(vec2(uv.x * 2.8 - t * 0.4, uv.y * 1.4 + t * 0.2));",
       "  col += vec3(0.62, 0.05, 0.07) * smoothstep(0.42, 0.9, fogBand) * mix(0.24, 0.05, uLight);",
-      "  col += vec3(0.28, 0.02, 0.04) * smoothstep(0.5, 0.92, fogBand2) * mix(0.16, 0.04, uLight);",
       "  float hazeBands = 0.5 + 0.5 * sin(uv.y * 22.0 + t * 1.6 + fogBand * 4.0);",
       "  col += vec3(0.42, 0.03, 0.05) * hazeBands * smoothstep(0.18, 0.78, fogBand) * mix(0.07, 0.02, uLight);",
       "  float horizon = smoothstep(0.16, 0.0, abs(uv.y - 0.36 - sin(uv.x * 2.4 + t) * 0.04));",
       "  col += vec3(0.55, 0.04, 0.06) * horizon * mix(0.18, 0.04, uLight);",
       "  float vig = smoothstep(1.2, 0.22, length(uv - 0.5));",
       "  col *= mix(0.34, 1.0, vig);",
-      "  float grain = hash(uv * vec2(1440.0, 900.0) + uTime * 14.0);",
-      "  col += (grain - 0.5) * mix(0.055, 0.02, uLight);",
       "  gl_FragColor = vec4(col, 1.0);",
       "}"
     ].join("\n")
   });
   bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat));
+
+  var copyMat = new THREE.MeshBasicMaterial({ map: fogTarget.texture, depthTest: false, depthWrite: false });
+  copyScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat));
 
   var beamUniforms = {
     uTime: { value: 0 },
@@ -100,10 +119,11 @@ import * as THREE from "../vendor/three/three.module.js";
     uniforms: beamUniforms,
     transparent: true,
     depthWrite: false,
+    depthTest: false,
     blending: THREE.AdditiveBlending,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: [
-      "precision highp float;",
+      "precision mediump float;",
       "varying vec2 vUv;",
       "uniform float uTime;",
       "uniform float uProgress;",
@@ -125,7 +145,7 @@ import * as THREE from "../vendor/three/three.module.js";
   var beam = new THREE.Mesh(new THREE.PlaneGeometry(10, 1, 1, 1), beamMat);
   photoScene.add(beam);
 
-  var sparkCount = 80;
+  var sparkCount = 28;
   var sparkPos = new Float32Array(sparkCount * 3);
   var sparkLife = new Float32Array(sparkCount);
   var sparkGeo = new THREE.BufferGeometry();
@@ -140,23 +160,35 @@ import * as THREE from "../vendor/three/three.module.js";
   }));
   photoScene.add(sparks);
 
+  var moteCount = 42;
+  var motePos = new Float32Array(moteCount * 3);
+  var moteVel = new Float32Array(moteCount * 2);
+  var moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+  var motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+    color: 0xffd6d6,
+    size: 2.1,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  }));
+  photoScene.add(motes);
+
   var photoVert = [
     "varying vec2 vUv;",
-    "uniform float uVelocity;",
-    "uniform float uTime;",
+    "uniform mediump float uVelocity;",
     "void main(){",
     "  vUv = uv;",
     "  vec3 pos = position;",
-    "  float wave = clamp(uVelocity, -0.45, 0.45);",
-    "  float bend = sin(uv.y * 3.14159) * wave * 7.0;",
-    "  pos.z += bend;",
-    "  pos.x += sin(uv.y * 9.0 + uTime * 2.0) * wave * 0.008;",
+    "  float wave = clamp(uVelocity, -0.28, 0.28);",
+    "  pos.z += sin(uv.y * 3.14159) * wave * 4.0;",
     "  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);",
     "}"
   ].join("\n");
 
   var photoFrag = [
-    "precision highp float;",
+    "precision mediump float;",
     "varying vec2 vUv;",
     "uniform sampler2D uMap;",
     "uniform float uReveal;",
@@ -164,9 +196,10 @@ import * as THREE from "../vendor/three/three.module.js";
     "uniform float uHover;",
     "uniform float uTime;",
     "uniform vec2 uMouse;",
-      "uniform float uReady;",
-      "uniform float uGlitch;",
-      "uniform float uLift;",
+    "uniform float uReady;",
+    "uniform float uGlitch;",
+    "uniform float uLift;",
+    "uniform float uSplit;",
     "float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
     "float noise(vec2 p){",
     "  vec2 i = floor(p); vec2 f = fract(p);",
@@ -177,29 +210,33 @@ import * as THREE from "../vendor/three/three.module.js";
     "void main(){",
     "  if (uReady < 0.5) discard;",
     "  vec2 uv = vUv;",
-    "  float n = noise(uv * 4.0 + uTime * 0.15);",
     "  float liquid = (1.0 - uReveal);",
-    "  uv += vec2(n - 0.5, noise(uv * 5.0 + 8.0) - 0.5) * liquid * 0.12;",
-    "  float dist = distance(vUv, uMouse);",
-    "  float ripple = sin(dist * 46.0 - uTime * 7.0) * exp(-dist * 7.0) * uHover;",
-    "  uv += normalize(vUv - uMouse + vec2(0.0001)) * ripple * 0.025;",
-    "  uv = uMouse + (uv - uMouse) * (1.0 - uHover * 0.16 * exp(-dist * 5.0));",
+    "  if (liquid > 0.02) {",
+    "    float n = noise(uv * 4.0 + uTime * 0.15);",
+    "    uv += vec2(n - 0.5, noise(uv * 5.0 + 8.0) - 0.5) * liquid * 0.12;",
+    "  }",
+    "  if (uHover > 0.02) {",
+    "    float dist = distance(vUv, uMouse);",
+    "    float ripple = sin(dist * 46.0 - uTime * 7.0) * exp(-dist * 7.0) * uHover;",
+    "    uv += normalize(vUv - uMouse + vec2(0.0001)) * ripple * 0.025;",
+    "    uv = uMouse + (uv - uMouse) * (1.0 - uHover * 0.16 * exp(-dist * 5.0));",
+    "  }",
     "  float slice = step(0.82, hash(vec2(floor(vUv.y * 28.0), floor(uTime * 18.0)))) * uGlitch;",
     "  uv.x += (hash(vec2(floor(vUv.y * 40.0), uTime)) - 0.5) * slice * 0.08;",
-      "  float split = clamp(smoothstep(0.42, 0.95, abs(uVelocity)) * 0.008 + uGlitch * 0.016, 0.0, 0.018);",
-      "  vec4 tex;",
-      "  if (split < 0.0015 && uGlitch < 0.02 && liquid < 0.02) {",
-      "    tex = texture2D(uMap, vUv);",
-      "  } else {",
-      "    tex.r = texture2D(uMap, uv + vec2(split, 0.0)).r;",
-      "    tex.g = texture2D(uMap, uv).g;",
-      "    tex.b = texture2D(uMap, uv - vec2(split, 0.0)).b;",
-      "    tex.a = 1.0;",
-      "  }",
-      "  tex.rgb = pow(max(tex.rgb, 0.0), vec3(0.88));",
-      "  tex.rgb *= uLift;",
-      "  tex.rgb = (tex.rgb - 0.5) * 1.05 + 0.5;",
-    "  float field = n * 0.55 + (1.0 - vUv.y) * 0.45;",
+    "  float split = uSplit * clamp(smoothstep(0.42, 0.95, abs(uVelocity)) * 0.008 + uGlitch * 0.016, 0.0, 0.018);",
+    "  vec4 tex;",
+    "  if (split < 0.0015 && uGlitch < 0.02 && liquid < 0.02 && uHover < 0.02) {",
+    "    tex = texture2D(uMap, vUv);",
+    "  } else {",
+    "    tex.r = texture2D(uMap, uv + vec2(split, 0.0)).r;",
+    "    tex.g = texture2D(uMap, uv).g;",
+    "    tex.b = texture2D(uMap, uv - vec2(split, 0.0)).b;",
+    "    tex.a = 1.0;",
+    "  }",
+    "  tex.rgb = pow(max(tex.rgb, 0.0), vec3(0.88));",
+    "  tex.rgb *= uLift;",
+    "  tex.rgb = (tex.rgb - 0.5) * 1.05 + 0.5;",
+    "  float field = (1.0 - vUv.y) * 0.45;",
     "  float mask = smoothstep(field - 0.16, field + 0.02, uReveal * 1.18);",
     "  if (mask < 0.01) discard;",
     "  gl_FragColor = vec4(tex.rgb, mask);",
@@ -208,21 +245,62 @@ import * as THREE from "../vendor/three/three.module.js";
 
   var loader = new THREE.TextureLoader();
   var planes = [];
+  var shotImgs = [];
+  var nearFrames = typeof IntersectionObserver === "function" ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      entry.target.__near = entry.isIntersecting;
+    });
+  }, { rootMargin: "180px 0px" }) : null;
   var mouse = { x: 0.5, y: 0.5, px: 0, py: 0 };
   var scrollY = window.scrollY;
   var velocity = 0;
   var running = true;
-  var ready = false;
+  var pageVisible = true;
+  var started = false;
+  var ambientDirty = true;
+  var viewW = window.innerWidth;
+  var viewH = window.innerHeight;
+  var spineEl = document.getElementById("spine");
+  var cometEl = document.getElementById("comet");
+  var endingEl = document.getElementById("ending");
+  var fpsSamples = [];
+  var lastTick = 0;
+  var lowFpsFor = 0;
+
+  function seedMotes() {
+    for (var i = 0; i < moteCount; i++) {
+      motePos[i * 3] = Math.random() * viewW;
+      motePos[i * 3 + 1] = -Math.random() * viewH;
+      motePos[i * 3 + 2] = 2;
+      moteVel[i * 2] = (Math.random() - 0.5) * 0.28;
+      moteVel[i * 2 + 1] = 0.12 + Math.random() * 0.28;
+    }
+  }
 
   function resize() {
-    var w = window.innerWidth;
-    var h = window.innerHeight;
-    renderer.setSize(w, h, false);
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    renderer.setPixelRatio(1);
+    renderer.setSize(viewW, viewH, false);
     photoCamera.left = 0;
-    photoCamera.right = w;
+    photoCamera.right = viewW;
     photoCamera.top = 0;
-    photoCamera.bottom = -h;
+    photoCamera.bottom = -viewH;
     photoCamera.updateProjectionMatrix();
+    fogTarget.setSize(Math.max(2, Math.floor(viewW * fogScale)), Math.max(2, Math.floor(viewH * fogScale)));
+    seedMotes();
+  }
+
+  function applyQuality(next) {
+    quality = Math.max(0, Math.min(3, next));
+    particlesOn = quality < 1;
+    fogScale = quality >= 2 ? 0.34 : 0.5;
+    fogDirty = true;
+    rgbSplit = quality < 3;
+    motes.visible = particlesOn;
+    sparks.visible = particlesOn && beam.visible;
+    document.documentElement.dataset.quality = String(quality);
+    fogTarget.setSize(Math.max(2, Math.floor(viewW * fogScale)), Math.max(2, Math.floor(viewH * fogScale)));
   }
 
   function makePlane(img) {
@@ -235,19 +313,24 @@ import * as THREE from "../vendor/three/three.module.js";
       uMouse: { value: new THREE.Vector2(0.5, 0.5) },
       uReady: { value: 0 },
       uGlitch: { value: 0 },
-      uLift: { value: 1.04 }
+      uLift: { value: 1.04 },
+      uSplit: { value: 1 }
     };
     var mat = new THREE.ShaderMaterial({
       uniforms: uniforms,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       vertexShader: photoVert,
       fragmentShader: photoFrag
     });
-    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 18), mat);
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 8, 6), mat);
     mesh.visible = false;
     photoScene.add(mesh);
-    var plane = { img: img, mesh: mesh, uniforms: uniforms, reveal: 0, hover: 0, loaded: false };
+    var frame = img.closest(".shot-frame") || img;
+    frame.__near = true;
+    if (nearFrames) nearFrames.observe(frame);
+    var plane = { img: img, mesh: mesh, uniforms: uniforms, reveal: 0, hover: 0, loaded: false, frame: frame };
     planes.push(plane);
     return plane;
   }
@@ -255,10 +338,10 @@ import * as THREE from "../vendor/three/three.module.js";
   function liftFor(img) {
     if (img.closest(".is-crop")) return 1.38;
     try {
-      var sample = document.createElement("canvas");
+      var sample = liftFor.canvas || (liftFor.canvas = document.createElement("canvas"));
       sample.width = 32;
       sample.height = 18;
-      var ctx = sample.getContext("2d");
+      var ctx = sample.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, 32, 18);
       var data = ctx.getImageData(0, 0, 32, 18).data;
       var sum = 0;
@@ -274,38 +357,50 @@ import * as THREE from "../vendor/three/three.module.js";
 
   function loadPlane(plane) {
     if (plane.loaded || !plane.img.currentSrc) return;
+    if (!plane.img.complete || !plane.img.naturalWidth) return;
     plane.loaded = true;
     loader.load(plane.img.currentSrc, function (tex) {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
       plane.uniforms.uMap.value = tex;
       plane.uniforms.uReady.value = 1;
       plane.lift = liftFor(plane.img);
       plane.img.classList.add("is-gl");
       document.body.classList.add("webgl");
+    }, undefined, function () {
+      plane.loaded = false;
     });
   }
 
+  function ensurePlanes() {
+    if (planes.length) return;
+    shotImgs = Array.prototype.slice.call(document.querySelectorAll(".shot img"));
+    shotImgs.forEach(makePlane);
+  }
+
   function syncPlanes(time) {
-    var shots = document.querySelectorAll(".shot img");
-    if (shots.length && planes.length !== shots.length) {
-      planes.forEach(function (plane) {
-        photoScene.remove(plane.mesh);
-        plane.mesh.geometry.dispose();
-        plane.mesh.material.dispose();
-      });
-      planes = [];
-      shots.forEach(makePlane);
-    }
-    planes.forEach(function (plane) {
-      var frame = plane.img.closest(".shot-frame") || plane.img;
-      var rect = frame.getBoundingClientRect();
-      var visible = rect.bottom > -80 && rect.top < window.innerHeight + 80 && rect.width > 2;
-      var lit = plane.img.closest(".moment") && plane.img.closest(".moment").querySelector(".node.is-lit");
-      plane.mesh.visible = Boolean(visible && plane.uniforms.uReady.value > 0.5 && (lit || plane.reveal > 0));
-      if (!visible) return;
-      if (rect.top < window.innerHeight + 240) loadPlane(plane);
+    ensurePlanes();
+    var anyVisible = false;
+    for (var i = 0; i < planes.length; i++) {
+      var plane = planes[i];
+      if (nearFrames && !plane.frame.__near) {
+        plane.mesh.visible = false;
+        continue;
+      }
+      var rect = plane.frame.getBoundingClientRect();
+      var visible = rect.bottom > -40 && rect.top < viewH + 40 && rect.width > 2;
+      if (!visible) {
+        plane.mesh.visible = false;
+        continue;
+      }
+      anyVisible = true;
+      var moment = plane.img.closest(".moment");
+      var lit = moment && moment.querySelector(".node.is-lit");
+      if (rect.top < viewH + 180) loadPlane(plane);
+      plane.mesh.visible = Boolean(plane.uniforms.uReady.value > 0.5 && (lit || plane.reveal > 0));
+      if (!plane.mesh.visible) continue;
       if (lit && !plane.revealStart) plane.revealStart = performance.now();
       if (plane.revealStart) {
         var elapsed = (performance.now() - plane.revealStart) / 1000;
@@ -315,8 +410,9 @@ import * as THREE from "../vendor/three/three.module.js";
       plane.uniforms.uGlitch.value = plane.glitch || 0;
       plane.uniforms.uLift.value = plane.lift || (plane.img.closest(".is-crop") ? 1.38 : 1.08);
       plane.uniforms.uReveal.value = plane.reveal;
-      plane.uniforms.uVelocity.value = Math.max(-0.65, Math.min(0.65, velocity));
+      plane.uniforms.uVelocity.value = Math.max(-0.45, Math.min(0.45, velocity));
       plane.uniforms.uTime.value = time;
+      plane.uniforms.uSplit.value = rgbSplit ? 1 : 0;
       var hover = mouse.px >= rect.left && mouse.px <= rect.right && mouse.py >= rect.top && mouse.py <= rect.bottom;
       plane.hover += ((hover ? 1 : 0) - plane.hover) * 0.12;
       plane.uniforms.uHover.value = plane.hover;
@@ -326,25 +422,26 @@ import * as THREE from "../vendor/three/three.module.js";
       );
       plane.mesh.scale.set(rect.width, rect.height, 1);
       plane.mesh.position.set(rect.left + rect.width / 2, -(rect.top + rect.height / 2), -2);
-    });
+    }
+    return anyVisible;
   }
 
   function syncBeam(time) {
-    var spine = document.getElementById("spine");
-    var comet = document.getElementById("comet");
-    if (!spine || !comet) {
+    if (!spineEl || !cometEl) {
       beam.visible = false;
+      sparks.visible = false;
       return;
     }
-    var rect = spine.getBoundingClientRect();
-    var cometRect = comet.getBoundingClientRect();
+    var rect = spineEl.getBoundingClientRect();
+    var cometRect = cometEl.getBoundingClientRect();
     var top = Math.max(0, rect.top);
-    var bottom = Math.min(window.innerHeight, rect.bottom);
+    var bottom = Math.min(viewH, rect.bottom);
     var height = Math.max(1, rect.height);
-    var endingLit = document.getElementById("ending") && document.getElementById("ending").classList.contains("is-lit");
+    var endingLit = endingEl && endingEl.classList.contains("is-lit");
     var light = document.documentElement.dataset.theme === "light";
     beam.visible = bottom > top && document.body.classList.contains("webgl") && !endingLit && !light;
-    sparks.visible = beam.visible;
+    sparks.visible = beam.visible && particlesOn;
+    if (!beam.visible) return;
     beam.scale.set(1, height, 1);
     beam.position.set(rect.left, -(rect.top + height / 2), -4);
     var progress = 1 - ((cometRect.top - rect.top) / height);
@@ -352,12 +449,12 @@ import * as THREE from "../vendor/three/three.module.js";
     beamUniforms.uTime.value = time;
     var flicker = Math.sin(time * 17.0) > 0.96 || Math.sin(time * 9.3) > 0.985;
     beam.material.opacity = flicker ? 0.25 : 1;
-    beam.material.transparent = true;
 
+    if (!particlesOn) return;
     var headY = -(cometRect.top);
     for (var i = 0; i < sparkCount; i++) {
       sparkLife[i] -= 0.02;
-      if (sparkLife[i] <= 0 && Math.random() > 0.55) {
+      if (sparkLife[i] <= 0 && Math.random() > 0.62) {
         sparkLife[i] = 0.6 + Math.random() * 0.5;
         sparkPos[i * 3] = rect.left + (Math.random() - 0.5) * 10;
         sparkPos[i * 3 + 1] = headY + (Math.random() - 0.5) * 8;
@@ -370,7 +467,25 @@ import * as THREE from "../vendor/three/three.module.js";
     sparkGeo.attributes.position.needsUpdate = true;
   }
 
+  function syncMotes() {
+    motes.visible = particlesOn;
+    if (!particlesOn) return;
+    for (var i = 0; i < moteCount; i++) {
+      motePos[i * 3] += moteVel[i * 2];
+      motePos[i * 3 + 1] -= moteVel[i * 2 + 1];
+      if (motePos[i * 3 + 1] < -viewH - 6) {
+        motePos[i * 3 + 1] = 6;
+        motePos[i * 3] = Math.random() * viewW;
+      }
+      if (motePos[i * 3] < -6) motePos[i * 3] = viewW + 4;
+      if (motePos[i * 3] > viewW + 6) motePos[i * 3] = -4;
+    }
+    moteGeo.attributes.position.needsUpdate = true;
+  }
+
   function readAmbient() {
+    if (!ambientDirty) return;
+    ambientDirty = false;
     var raw = getComputedStyle(document.documentElement).getPropertyValue("--ambient").trim();
     var parts = raw.split(",").map(function (n) { return Number(n.trim()) / 255; });
     if (parts.length === 3 && parts.every(function (n) { return !isNaN(n); })) {
@@ -378,12 +493,33 @@ import * as THREE from "../vendor/three/three.module.js";
       beamUniforms.uColor.value.setRGB(1, 0.12, 0.18);
     }
     bgUniforms.uLight.value = document.documentElement.dataset.theme === "light" ? 1 : 0;
+    renderer.setClearColor(bgUniforms.uLight.value ? 0xf6f1f1 : 0x0a0506, 1);
+  }
+
+  function govern(now) {
+    if (!lastTick) {
+      lastTick = now;
+      return;
+    }
+    var dt = now - lastTick;
+    lastTick = now;
+    if (dt <= 0 || dt > 250) return;
+    fpsSamples.push(1000 / dt);
+    if (fpsSamples.length < 45) return;
+    var avg = fpsSamples.reduce(function (a, b) { return a + b; }, 0) / fpsSamples.length;
+    fpsSamples.length = 0;
+    if (avg < 50) {
+      lowFpsFor += 1;
+      if (lowFpsFor >= 1 && quality < 3) applyQuality(quality + 1);
+    } else {
+      lowFpsFor = 0;
+    }
   }
 
   var clock = new THREE.Clock();
-  function frame() {
-    if (!running) return;
-    requestAnimationFrame(frame);
+  function tick(now) {
+    if (!running || !pageVisible || document.hidden) return;
+    govern(now || performance.now());
     var time = clock.getElapsedTime();
     var y = window.scrollY;
     var delta = y - scrollY;
@@ -398,33 +534,56 @@ import * as THREE from "../vendor/three/three.module.js";
     readAmbient();
     syncPlanes(time);
     syncBeam(time);
+    syncMotes();
+    fogFrame += 1;
     renderer.autoClear = true;
-    renderer.render(bgScene, bgCamera);
+    if (fogDirty || fogFrame % (quality >= 1 ? 2 : 1) === 0) {
+      renderer.setRenderTarget(fogTarget);
+      renderer.render(bgScene, bgCamera);
+      renderer.setRenderTarget(null);
+      fogDirty = false;
+    }
+    renderer.render(copyScene, copyCamera);
     renderer.autoClear = false;
-    renderer.clearDepth();
     renderer.render(photoScene, photoCamera);
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    if (window.gsap && window.gsap.ticker) {
+      window.gsap.ticker.add(function () { tick(performance.now()); });
+    } else {
+      (function loop(now) {
+        tick(now);
+        requestAnimationFrame(loop);
+      })(performance.now());
+    }
   }
 
   window.addEventListener("pointermove", function (event) {
     mouse.px = event.clientX;
     mouse.py = event.clientY;
-    mouse.x = event.clientX / window.innerWidth;
-    mouse.y = 1 - event.clientY / window.innerHeight;
+    mouse.x = event.clientX / viewW;
+    mouse.y = 1 - event.clientY / viewH;
   }, { passive: true });
 
   window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) {
-      running = false;
-    } else if (!running) {
-      running = true;
-      clock.getDelta();
-      frame();
-    }
+    pageVisible = !document.hidden;
+    if (pageVisible) clock.getDelta();
   });
+  var ambientWatch = new MutationObserver(function () { ambientDirty = true; });
+  ambientWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme"] });
 
   resize();
-  ready = true;
-  frame();
-  window.TimelineGL = { ready: true };
+  applyQuality(0);
+  window.TimelineGL = {
+    ready: true,
+    tick: tick,
+    start: start,
+    setQuality: applyQuality,
+    markAmbient: function () { ambientDirty = true; }
+  };
+  window.setTimeout(start, 0);
 })();
