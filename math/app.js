@@ -230,7 +230,7 @@
     document.getElementById("back-home").addEventListener("click", startScreen);
     document.getElementById("prev").addEventListener("click", function () {
       cancelAdvance();
-      if (session.index > 0) { session.index -= 1; session.hint = false; session.steps = 0; save(); renderSession(); }
+      if (session.index > 0) { session.index -= 1; resetHelp(session); save(); renderSession(); }
     });
     document.getElementById("next").addEventListener("click", function () {
       cancelAdvance();
@@ -263,8 +263,7 @@
       if (session.flags[id]) btn.classList.add("is-flag");
       btn.addEventListener("click", function () {
         session.index = i;
-        session.hint = false;
-        session.steps = 0;
+        resetHelp(session);
         save();
         renderSession();
       });
@@ -282,6 +281,7 @@
       '<div class="tools">' +
         '<button class="ghost" id="hint-btn" type="button">تلميح</button>' +
         '<button class="ghost" id="solve-btn" type="button">الحل خطوة بخطوة</button>' +
+        '<button class="ghost" id="show-all" type="button">عرض الحل كاملاً</button>' +
       "</div>" +
       '<div id="help"></div>';
 
@@ -345,10 +345,24 @@
       paintHelp(q, answered, exam);
     });
     document.getElementById("solve-btn").addEventListener("click", function () {
-      state.session.steps = Math.min(q.steps.length, (state.session.steps || 0) + 1);
+      var pack = explainOf(q);
+      state.session.open = true;
+      state.session.steps = Math.min(pack.steps.length, (state.session.steps || 0) + 1);
       save();
       paintHelp(q, answered, exam);
     });
+    document.getElementById("show-all").addEventListener("click", function () {
+      state.session.open = true;
+      state.session.showAll = true;
+      state.session.steps = explainOf(q).steps.length;
+      save();
+      paintHelp(q, answered, exam);
+    });
+    if (answered && answered.checked && !answered.correct && !state.session.open) {
+      state.session.open = true;
+      state.session.showAll = true;
+      state.session.steps = explainOf(q).steps.length;
+    }
     paintHelp(q, answered, exam);
   }
 
@@ -404,6 +418,11 @@
     var correctIndex = q.kind === "tf" ? (q.answer === 1 ? 0 : 1) : q.answer;
     var correct = index === correctIndex;
     session.answers[q.id] = { value: String(index), correct: correct, checked: true, at: Date.now() };
+    if (!correct) {
+      session.open = true;
+      session.showAll = true;
+      session.steps = explainOf(q).steps.length;
+    }
     save();
     haptic(correct);
     playTone(correct);
@@ -417,6 +436,11 @@
     if (session.answers[q.id] && session.answers[q.id].checked) return;
     var ok = fillCorrect(q, value);
     session.answers[q.id] = { value: value, correct: ok, checked: true, at: Date.now() };
+    if (!ok) {
+      session.open = true;
+      session.showAll = true;
+      session.steps = explainOf(q).steps.length;
+    }
     save();
     haptic(ok);
     playTone(ok);
@@ -429,8 +453,7 @@
     if (!session) return;
     if (session.index < session.ids.length - 1) {
       session.index += 1;
-      session.hint = false;
-      session.steps = 0;
+      resetHelp(session);
       save();
       renderSession();
     } else finish();
@@ -535,28 +558,49 @@
       if (dx < 0) goNext();
       else if (session.index > 0) {
         session.index -= 1;
-        session.hint = false;
-        session.steps = 0;
+        resetHelp(session);
         save();
         renderSession();
       }
     }, { passive: true });
   }
 
+  function resetHelp(session) {
+    session.hint = false;
+    session.steps = 0;
+    session.open = false;
+    session.showAll = false;
+  }
+
+  function explainOf(q) {
+    return (window.MATH_EXPLAIN && window.MATH_EXPLAIN[q.id]) || { idea: "", rule: "", steps: q.steps || [], why: q.why || [], trap: "" };
+  }
+
   function paintHelp(q, answered, exam) {
     var help = document.getElementById("help");
     var session = state.session;
+    var pack = explainOf(q);
     var html = "";
-    if (answered && answered.checked && !answered.correct && q.why && q.why.length) {
-      html += '<div class="reveal"><h3>ليش الخيارات الثانية غلط</h3>' + q.why.map(function (line) {
-        return '<p class="why">' + math(line) + "</p>";
-      }).join("") + "</div>";
-    }
     if (session.hint) html += '<div class="reveal"><h3>تلميح</h3><p>' + math(hintFor(q)) + "</p></div>";
-    if (session.steps) {
-      html += '<div class="reveal"><h3>الحل</h3>' + q.steps.slice(0, session.steps).map(function (step, i) {
-        return '<div class="step"><span class="n">' + (i + 1) + "</span><div>" + math(step) + "</div></div>";
-      }).join("") + "</div>";
+    if (session.open || session.steps || session.showAll) {
+      var shown = session.showAll ? pack.steps.length : (session.steps || 0);
+      html += '<div class="reveal explain">';
+      html += '<section class="ex-block"><h3><span>💡</span> الفكرة</h3><p>' + math(pack.idea) + "</p></section>";
+      html += '<section class="ex-block rule"><h3><span>📐</span> القانون</h3><div class="rule-box">' + math(pack.rule) + "</div></section>";
+      if (shown) {
+        html += '<section class="ex-block"><h3><span>✏️</span> الحل خطوة بخطوة</h3>' + pack.steps.slice(0, shown).map(function (step, i) {
+          return '<div class="step"><span class="n">' + (i + 1) + "</span><div>" + math(step) + "</div></div>";
+        }).join("") + "</section>";
+      }
+      if (session.showAll || shown >= pack.steps.length) {
+        if (pack.why && pack.why.length) {
+          html += '<section class="ex-block"><h3><span>✗</span> ' + (q.kind === "tf" ? "ليش صح أو خطأ" : "ليش باقي الخيارات غلط") + "</h3>" + pack.why.map(function (line) {
+            return '<p class="why">' + math(line) + "</p>";
+          }).join("") + "</section>";
+        }
+        if (pack.trap) html += '<section class="ex-block trap"><h3><span>⚠️</span> انتبه</h3><p>' + math(pack.trap) + "</p></section>";
+      }
+      html += "</div>";
     }
     help.innerHTML = html;
   }

@@ -1,10 +1,11 @@
-var CACHE = "mamdouh-math-v4";
+var CACHE = "mamdouh-math-v5";
 var PRECACHE = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./questions.js",
+  "./explain.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
