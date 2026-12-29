@@ -15,11 +15,11 @@
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../favicon.svg" />
     <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=20261229t" />
-    <script src="theme.js?v=20261229t"></script>
+    <link rel="stylesheet" href="styles.css?v=20261229u" />
+    <script src="theme.js?v=20261229u"></script>
   </head>
   <body>
-    <a class="skip" href="#timeline">Skip to timeline</a>
+    <a class="skip" href="#story">Skip to timeline</a>
     <div class="aurora" id="aurora" aria-hidden="true">
       <div class="aurora-layer is-a"></div>
       <div class="aurora-layer is-b"></div>
@@ -36,29 +36,31 @@
       </button>
     </header>
 
+    <aside class="progress" aria-hidden="true">
+      <i class="progress-track"></i>
+      <i class="progress-fill" id="progress-fill"></i>
+      <span class="progress-month" id="progress-month">July</span>
+    </aside>
+
     <main>
       <section class="hero" id="hero">
-        <p class="hero-kicker">Timeline</p>
+        <p class="hero-kicker">a year in 106</p>
         <h1 class="hero-year" aria-label="2026">
-          <span>2</span><span>0</span><span>2</span><span>6</span>
+          <span class="hero-mask"><span>2</span></span>
+          <span class="hero-mask"><span>0</span></span>
+          <span class="hero-mask"><span>2</span></span>
+          <span class="hero-mask"><span>6</span></span>
         </h1>
         <p class="hero-range">July — December</p>
-        <a class="hero-cue" href="#timeline">
+        <a class="hero-cue" href="#story">
           <span>Scroll</span>
           <i aria-hidden="true"></i>
         </a>
       </section>
 
-      <section class="timeline" id="timeline" aria-label="2026 timeline">
-        <div class="rail" id="rail" aria-hidden="true">
-          <i class="rail-track"></i>
-          <i class="rail-fill" id="rail-fill"></i>
-          <i class="rail-dot" id="rail-dot"></i>
-        </div>
-        <ol class="entries" id="entries"></ol>
-      </section>
+      <div class="story" id="story"></div>
 
-      <section class="closing" id="closing" aria-label="see u in 2027 🤍"></section>
+      <section class="ending" id="ending" aria-label="see u in 2027 🤍"></section>
     </main>
 
     <div class="lightbox" id="lightbox" hidden>
@@ -70,8 +72,8 @@
       <p class="noscript">This timeline needs JavaScript.</p>
     </noscript>
 
-    <script src="../vendor/gsap/gsap.min.js?v=20261229t" defer></script>
-    <script src="../vendor/gsap/ScrollTrigger.min.js?v=20261229t" defer></script>
-    <script src="timeline.js?v=20261229t" defer></script>
+    <script src="../vendor/gsap/gsap.min.js?v=20261229u" defer></script>
+    <script src="../vendor/gsap/ScrollTrigger.min.js?v=20261229u" defer></script>
+    <script src="timeline.js?v=20261229u" defer></script>
   </body>
 </html>
