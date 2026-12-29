@@ -1,8 +1,13 @@
 (function () {
-  var currentKey = "";
-  var loadingKey = "";
+  var albumKey = "";
+  var albumLoading = "";
   var album = null;
-  var artUrl = "";
+  var albumUrl = "";
+  var gameKey = "";
+  var gameLoading = "";
+  var game = null;
+  var gameUrl = "";
+  var shownKey = "";
   var active = "a";
   var root = null;
   var fadeTimer = 0;
@@ -10,42 +15,118 @@
 
   window.addEventListener("f3osi-presence", function (event) {
     var presence = event.detail;
-    var track = presence && presence.spotify ? presence.spotify : null;
-    var url = track && track.image ? track.image : "";
-    var key = track && (track.id || url) ? String(track.id || url) + "|" + url : "";
-    if (!url) {
-      currentKey = "";
-      loadingKey = "";
-      album = null;
-      artUrl = "";
-      hideAurora();
-      return;
-    }
-    if (key === currentKey && (album || loadingKey === key)) {
-      if (album) showAurora(album, url, false);
-      return;
-    }
-    var hadAlbum = Boolean(album);
-    currentKey = key;
-    loadingKey = key;
-    extract(url, function (colors) {
-      if (key !== currentKey) return;
-      loadingKey = "";
-      if (!colors) {
-        album = null;
-        artUrl = "";
-        hideAurora();
-        return;
-      }
-      album = colors;
-      artUrl = url;
-      showAurora(colors, url, hadAlbum);
-    });
+    syncAlbum(presence && presence.spotify ? presence.spotify : null);
+    syncGame(presence && presence.game ? presence.game : null);
   });
 
   window.addEventListener("f3osi-theme", function () {
-    if (album) showAurora(album, artUrl, true);
+    refreshShown(true);
   });
+
+  if (window.MutationObserver) {
+    var moodWatch = new MutationObserver(function () {
+      refreshShown(true);
+    });
+    moodWatch.observe(document.body, { attributes: true, attributeFilter: ["data-mood"] });
+  }
+
+  function syncAlbum(track) {
+    var url = track && track.image ? track.image : "";
+    var key = track && (track.id || url) ? String(track.id || url) + "|" + url : "";
+    if (!url) {
+      albumKey = "";
+      albumLoading = "";
+      album = null;
+      albumUrl = "";
+      refreshShown(true);
+      return;
+    }
+    if (key === albumKey && (album || albumLoading === key)) {
+      refreshShown(false);
+      return;
+    }
+    albumKey = key;
+    albumLoading = key;
+    albumUrl = url;
+    extract(url, function (colors) {
+      if (key !== albumKey) return;
+      albumLoading = "";
+      album = colors;
+      albumUrl = url;
+      refreshShown(Boolean(shownKey));
+    });
+  }
+
+  function syncGame(gameInfo) {
+    var url = gameInfo && gameInfo.image ? gameInfo.image : "";
+    var key = gameInfo && (gameInfo.name || url) ? String(gameInfo.name || "") + "|" + url : "";
+    if (!url) {
+      gameKey = "";
+      gameLoading = "";
+      game = null;
+      gameUrl = "";
+      document.body.classList.remove("has-game");
+      refreshShown(true);
+      return;
+    }
+    document.body.classList.add("has-game");
+    if (key === gameKey && (game || gameLoading === key)) {
+      refreshShown(false);
+      return;
+    }
+    gameKey = key;
+    gameLoading = key;
+    gameUrl = url;
+    extract(url, function (colors) {
+      if (key !== gameKey) return;
+      gameLoading = "";
+      game = colors;
+      gameUrl = url;
+      refreshShown(Boolean(shownKey));
+    });
+  }
+
+  function activeSource() {
+    var mood = document.body.dataset.mood || "hero";
+    var albumReady = Boolean(albumUrl);
+    var gameReady = Boolean(gameUrl);
+    if (gameReady && mood !== "spotify") return { kind: "game", palette: game, url: gameUrl };
+    if (albumReady) return { kind: "album", palette: album, url: albumUrl };
+    if (gameReady) return { kind: "game", palette: game, url: gameUrl };
+    return null;
+  }
+
+  function refreshShown(crossfade) {
+    var source = activeSource();
+    if (!source) {
+      shownKey = "";
+      hideAurora();
+      return;
+    }
+    var key = source.kind + "|" + source.url;
+    var palette = source.palette || fallbackPalette();
+    var shouldFade = Boolean(crossfade && shownKey && shownKey !== key);
+    showAurora(palette, source.url, shouldFade, source.kind);
+    shownKey = key;
+  }
+
+  function fallbackPalette() {
+    var light = document.documentElement.dataset.theme === "light";
+    var base = light
+      ? [
+          { r: 186, g: 198, b: 214 },
+          { r: 168, g: 184, b: 204 },
+          { r: 204, g: 196, b: 184 },
+          { r: 176, g: 190, b: 206 },
+        ]
+      : [
+          { r: 62, g: 84, b: 112 },
+          { r: 48, g: 62, b: 86 },
+          { r: 92, g: 78, b: 64 },
+          { r: 54, g: 72, b: 96 },
+        ];
+    return { colors: base, accent: light ? { r: 48, g: 72, b: 104 } : { r: 176, g: 198, b: 220 } };
+  }
 
   function extract(url, done) {
     fetchColors(url, function (colors) {
@@ -262,12 +343,14 @@
     return layer;
   }
 
-  function showAurora(palette, url, crossfade) {
+  function showAurora(palette, url, crossfade, kind) {
     ensureRoot();
     var next = active === "a" ? "b" : "a";
     if (!crossfade || !document.body.classList.contains("has-album")) next = active;
     paintLayer(next, palette, url);
     document.body.classList.add("has-album");
+    document.body.classList.toggle("has-game-theme", kind === "game");
+    document.body.classList.toggle("has-album-theme", kind === "album");
     setAccent(palette.accent);
     if (window.Field && window.Field.setPalette) {
       window.Field.setPalette({
@@ -327,6 +410,8 @@
 
   function hideAurora() {
     document.body.classList.remove("has-album");
+    document.body.classList.remove("has-game-theme");
+    document.body.classList.remove("has-album-theme");
     document.documentElement.style.removeProperty("--album-accent");
     document.body.style.removeProperty("--album-accent");
     if (root) {

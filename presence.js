@@ -47,7 +47,8 @@
   start();
 
   function mount() {
-    var hero = el("p", "presence-hero");
+    var hero = el("button", "presence-hero");
+    hero.type = "button";
     setHidden(hero, true);
     hero.setAttribute("aria-live", "polite");
     var heroDot = el("i", "presence-dot");
@@ -55,7 +56,16 @@
     var heroText = el("span", "presence-hero-text");
     hero.appendChild(heroDot);
     hero.appendChild(heroText);
+    hero.addEventListener("click", function () {
+      if (state.presence && state.presence.spotify) openNowPlaying(hero);
+    });
     heroCopy.appendChild(hero);
+
+    var gameBadge = el("div", "game-badge");
+    setHidden(gameBadge, true);
+    gameBadge.setAttribute("aria-live", "polite");
+    var heroSection = document.getElementById("hero");
+    (heroSection || heroCopy).appendChild(gameBadge);
 
     var discordRing = discordPage.querySelector(".avatar-ring");
     var discordDot = el("i", "presence-dot presence-avatar-dot");
@@ -75,6 +85,7 @@
       hero: hero,
       heroDot: heroDot,
       heroText: heroText,
+      gameBadge: gameBadge,
       discordDot: discordDot,
       discordStack: discordStack,
       spotifyStack: spotifyStack,
@@ -476,6 +487,7 @@
     state.hidden = true;
     state.presence = null;
     setHidden(ui.hero, true);
+    setHidden(ui.gameBadge, true);
     setHidden(ui.discordDot, true);
     setHidden(ui.discordStack, true);
     setHidden(ui.spotifyStack, true);
@@ -496,7 +508,12 @@
     setHidden(ui.discordDot, false);
     ui.hero.setAttribute("data-status", presence.status);
     ui.heroText.textContent = heroLabel(presence);
-    ui.hero.setAttribute("aria-label", "Discord " + STATUS_LABEL[presence.status]);
+    ui.hero.setAttribute(
+      "aria-label",
+      presence.spotify ? "Open now playing: " + presence.spotify.song : "Discord " + STATUS_LABEL[presence.status]
+    );
+    ui.hero.classList.toggle("is-listening", Boolean(presence.spotify));
+    renderGameBadge(presence.game);
 
     setHidden(ui.discordStack, false);
     clearNode(ui.discordStack);
@@ -596,12 +613,13 @@
   }
 
   function spotifyCard(track) {
-    var card = document.createElement("a");
+    var card = document.createElement("button");
+    card.type = "button";
     card.className = "presence-card presence-spotify";
-    card.href = track.href;
-    card.target = "_blank";
-    card.rel = "noopener noreferrer";
-    card.setAttribute("aria-label", track.song + (track.artist ? " by " + track.artist : ""));
+    card.setAttribute("aria-label", "Open now playing: " + track.song + (track.artist ? " by " + track.artist : ""));
+    card.addEventListener("click", function () {
+      openNowPlaying(card);
+    });
     if (track.image) card.appendChild(art(track.image));
     else card.className += " presence-no-art";
     var meta = el("div", "presence-meta");
@@ -634,7 +652,12 @@
   function art(src) {
     var img = document.createElement("img");
     img.className = "presence-art";
-    if (typeof src === "string" && src.indexOf("https://i.scdn.co/") === 0) {
+    if (
+      typeof src === "string" &&
+      (src.indexOf("https://i.scdn.co/") === 0 ||
+        src.indexOf("https://media.discordapp.net/") === 0 ||
+        src.indexOf("https://cdn.discordapp.com/") === 0)
+    ) {
       img.crossOrigin = "anonymous";
     }
     img.src = src;
@@ -656,6 +679,50 @@
     return note;
   }
 
+  function renderGameBadge(game) {
+    if (!ui.gameBadge) return;
+    clearNode(ui.gameBadge);
+    if (!game) {
+      setHidden(ui.gameBadge, true);
+      ui.gameBadge.classList.remove("is-on");
+      return;
+    }
+    if (game.image) {
+      var img = document.createElement("img");
+      img.className = "game-badge-art";
+      img.crossOrigin = "anonymous";
+      img.src = game.image;
+      img.alt = "";
+      img.width = 28;
+      img.height = 28;
+      ui.gameBadge.appendChild(img);
+    }
+    var copy = el("span", "game-badge-copy");
+    var kicker = el("span", "game-badge-kicker");
+    kicker.textContent = "Playing";
+    var name = el("span", "game-badge-name");
+    name.textContent = game.name;
+    copy.appendChild(kicker);
+    copy.appendChild(name);
+    ui.gameBadge.appendChild(copy);
+    if (game.start) {
+      var elapsed = el("time", "game-badge-time");
+      elapsed.setAttribute("data-elapsed", String(game.start));
+      elapsed.textContent = formatBadgeElapsed(Date.now() - game.start);
+      ui.gameBadge.appendChild(elapsed);
+    }
+    setHidden(ui.gameBadge, false);
+    ui.gameBadge.classList.add("is-on");
+  }
+
+  function openNowPlaying(source) {
+    window.dispatchEvent(
+      new CustomEvent("f3osi-nowplaying-open", {
+        detail: { source: source || null },
+      })
+    );
+  }
+
   function setDot(node, status) {
     node.setAttribute("data-status", status);
   }
@@ -670,7 +737,10 @@
     var now = Date.now();
     each(document.querySelectorAll("[data-elapsed]"), function (node) {
       var start = Number(node.getAttribute("data-elapsed"));
-      if (start) node.textContent = formatElapsed(now - start);
+      if (!start) return;
+      node.textContent = node.classList.contains("game-badge-time")
+        ? formatBadgeElapsed(now - start)
+        : formatElapsed(now - start);
     });
     each(document.querySelectorAll(".presence-spotify"), function (card) {
       var track = card._spotify;
@@ -691,6 +761,15 @@
     var total = Math.max(0, Math.floor(ms / 1000));
     var minutes = Math.floor(total / 60);
     var seconds = total % 60;
+    return minutes + ":" + pad(seconds);
+  }
+
+  function formatBadgeElapsed(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    var hours = Math.floor(total / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
+    if (hours) return hours + ":" + pad(minutes) + ":" + pad(seconds);
     return minutes + ":" + pad(seconds);
   }
 
