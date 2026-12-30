@@ -1079,17 +1079,19 @@
     var answered = session.answers[q.id];
     view.innerHTML =
       '<div class="sim-top">' +
-        '<button class="ghost" id="sim-exit" type="button">الرئيسية</button>' +
-        '<div class="sim-timer" id="sim-timer" aria-live="polite"></div>' +
-        '<span class="count">' + num(session.index + 1) + " من " + num(session.ids.length) + "</span>" +
+        '<div class="sim-top-row">' +
+          '<button class="ghost" id="sim-exit" type="button">خروج</button>' +
+          '<div class="sim-timer" id="sim-timer" aria-live="polite"></div>' +
+          '<span class="count">' + num(session.index + 1) + " من " + num(session.ids.length) + "</span>" +
+        "</div>" +
+        '<button class="ghost sim-flag' + (session.flags[q.id] ? " is-on" : "") + '" id="sim-flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button>" +
       "</div>" +
       '<article class="qcard" id="qcard"></article>' +
-      '<div class="sim-actions">' +
-        '<button class="ghost" id="sim-flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button>" +
-        '<button class="primary" id="sim-submit" type="button">تسليم الاختبار</button>' +
-      "</div>" +
       '<p class="sim-legend">الشبكة: المجاب بلون، والمعلّم بإطار وردي.</p>' +
       '<div class="navgrid" id="sim-grid"></div>' +
+      '<div class="sim-actions">' +
+        '<button class="primary" id="sim-submit" type="button">تسليم الاختبار</button>' +
+      "</div>" +
       '<div class="sim-session-pad" aria-hidden="true"></div>' +
       '<div class="navrow">' +
         '<button class="ghost" id="prev" type="button">السابق</button>' +
@@ -1333,12 +1335,12 @@
       '<section class="results sim-results">' +
         "<h1>نتيجة المحاكاة</h1>" +
         '<p class="score">' + num(result.score) + " من " + num(result.total) + "</p>" +
-        '<p class="sim-grade">' + num(result.percent) + "٪ · " + result.grade + "</p>" +
+        '<div class="sim-scoreline"><bdi class="sim-percent" dir="ltr">' + result.percent + '%</bdi><span class="sim-grade-pill">' + result.grade + "</span></div>" +
         '<p class="sim-used">الوقت المستخدم: ' + num(formatSimTime(result.used)) + (result.timedOut ? " · انتهى الوقت" : "") + "</p>" +
         '<div class="bars" id="bars"></div>' +
         '<h2 class="sim-review-title">مراجعة الأسئلة</h2>' +
         '<div class="sim-review" id="sim-review"></div>' +
-        '<div class="navrow">' +
+        '<div class="sim-results-actions">' +
           (result.mistakes.length ? '<button class="primary" id="sim-retry" type="button">أعد أخطائي</button>' : "") +
           '<button class="' + (result.mistakes.length ? "ghost" : "primary") + '" id="sim-again" type="button">محاكاة جديدة</button>' +
           '<button class="ghost" id="sim-results-home" type="button">الرئيسية</button>' +
