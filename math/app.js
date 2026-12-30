@@ -35,17 +35,59 @@
     return tex.indexOf("=") !== -1 || tex.indexOf("bmatrix") !== -1 || plain.length > 14;
   }
 
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function wrapPlainMath(text) {
+    return escapeHtml(text).replace(/(-?\d+(?:\.\d+)?(?:\s*[,\/+\-×x=]\s*-?\d+(?:\.\d+)?)*|\{[^{}]+\}|\([^()]+\))/g, function (chunk) {
+      return '<bdi class="math" dir="ltr">' + chunk + "</bdi>";
+    });
+  }
+
+  function renderTex(tex, display) {
+    var html = katex.renderToString(tex, { throwOnError: false, displayMode: display });
+    return '<bdi class="math' + (display ? " is-display" : "") + '" dir="ltr">' + html + "</bdi>";
+  }
+
   function math(src) {
     if (!src) return "";
-    return String(src).replace(/\$([^$]+)\$/g, function (_, tex) {
-      try {
-        var display = mathLong(tex);
-        var html = katex.renderToString(tex, { throwOnError: false, displayMode: display });
-        return '<span class="math' + (display ? " is-display" : "") + '" dir="ltr">' + html + "</span>";
-      } catch (err) {
-        return tex;
-      }
+    var text = String(src);
+    var parts = [];
+    var re = /\$([^$]+)\$/g;
+    var last = 0;
+    var match;
+    while ((match = re.exec(text))) {
+      if (match.index > last) parts.push({ math: false, value: text.slice(last, match.index) });
+      parts.push({ math: true, value: match[1] });
+      last = match.index + match[0].length;
+    }
+    if (last < text.length) parts.push({ math: false, value: text.slice(last) });
+    if (!parts.some(function (part) { return part.math; })) return wrapPlainMath(text);
+    var first = -1;
+    var lastMath = -1;
+    parts.forEach(function (part, index) {
+      if (!part.math) return;
+      if (first === -1) first = index;
+      lastMath = index;
     });
+    var html = "";
+    parts.forEach(function (part, index) {
+      if (index === first) html += '<bdi class="math-run" dir="ltr">';
+      if (part.math) {
+        try {
+          html += renderTex(part.value, mathLong(part.value));
+        } catch (err) {
+          html += escapeHtml(part.value);
+        }
+      } else if (index > first && index < lastMath) {
+        html += '<bdi dir="rtl">' + wrapPlainMath(part.value) + "</bdi>";
+      } else {
+        html += wrapPlainMath(part.value);
+      }
+      if (index === lastMath) html += "</bdi>";
+    });
+    return html;
   }
 
   function topicName(id) {
@@ -411,7 +453,7 @@
     }
     var label = q.kind === "self" ? "اكتب المجال والمدى، مثل: المجال جميع الأعداد الحقيقية، المدى y>=0" : (q.hint || "اكتب الإجابة");
     return '<div class="answer-box">' +
-      '<input id="written" autocomplete="off" placeholder="' + label.replace(/"/g, "") + '" />' +
+      '<input id="written" dir="' + (q.kind === "self" ? "auto" : "ltr") + '" autocomplete="off" placeholder="' + label.replace(/"/g, "") + '" />' +
       '<div class="keypad" id="keypad"></div>' +
       '<button class="primary" id="check-written" type="button">تحقق</button>' +
       "</div>";
@@ -630,14 +672,7 @@
   }
 
   function inlineMath(src) {
-    if (!src) return "";
-    return String(src).replace(/\$([^$]+)\$/g, function (_, tex) {
-      try {
-        return '<span class="math" dir="ltr">' + katex.renderToString(tex, { throwOnError: false, displayMode: false }) + "</span>";
-      } catch (err) {
-        return tex;
-      }
-    });
+    return math(src);
   }
 
   function stepCard(step, i) {
@@ -649,7 +684,7 @@
         return "";
       }
     }).join("");
-    return '<article class="step-card"><header><span class="n">' + (i + 1) + "</span><strong>" + card.title + "</strong></header>" +
+    return '<article class="step-card"><header><span class="n">' + (i + 1) + '</span><strong>' + math(card.title) + "</strong></header>" +
       lines + (card.reason ? '<p class="reason">' + inlineMath(card.reason) + "</p>" : "") + "</article>";
   }
 
@@ -753,7 +788,7 @@
     var scoreEl = document.getElementById("score-num");
     var tick = window.setInterval(function () {
       shown += 1;
-      scoreEl.textContent = shown + " / " + result.total;
+      scoreEl.innerHTML = '<bdi dir="ltr">' + shown + " / " + result.total + "</bdi>";
       if (shown >= result.score) window.clearInterval(tick);
     }, 28);
     if (pct >= 0.9) confetti();
