@@ -696,6 +696,28 @@ body.answered .match .chip { min-height: 44px; padding: 8px 10px; font-size: 14p
   .hero-block h1 { font-size: 30px; }
   .unit-card .sub { display: none; }
 }
+.advance-toggle {
+  width: 100%; margin-top: 8px; min-height: 46px; padding: 8px 12px;
+  display: flex; justify-content: space-between; align-items: center;
+  border-radius: 16px; text-align: right;
+}
+.advance-toggle span { color: var(--muted); font-size: 13px; }
+.advance-toggle[aria-pressed="true"] { border-color: rgba(94, 200, 192, 0.55); }
+.advance-bar {
+  position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 20;
+  background: rgba(246, 241, 231, 0.08); pointer-events: none;
+}
+.advance-bar i {
+  display: block; height: 100%; width: 100%;
+  transform-origin: right center;
+  background: #5ec8c0;
+}
+.status.key-line { color: #d9ffe9; }
+.status.bad-line { color: #ffd5da; }
+.rule-line { margin: 6px 0 0; color: #d5deea; font-size: 14px; line-height: 1.45; }
+.pin-explain { min-height: 36px; margin-top: 8px; padding: 0 12px; }
+.miss-row small, .review p { display: block; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
