@@ -198,7 +198,7 @@
       var again = document.createElement("button");
       again.className = "ghost";
       again.type = "button";
-      again.textContent = "آخر نتيجة: " + state.last.score + " / " + state.last.total;
+      again.innerHTML = "آخر نتيجة: " + state.last.score + " من " + state.last.total;
       again.addEventListener("click", function () { showResults(state.last); });
       document.getElementById("continue-row").appendChild(again);
     }
@@ -257,9 +257,10 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "page-card";
-      btn.innerHTML = "<strong>اختبر نفسي بالصفحة " + page.n + "</strong>" +
-        '<span>الأسئلة <bdi dir="ltr">' + page.from + "–" + page.to + "</bdi> · " + count + " أسئلة</span>" +
-        (saved ? "<small>أفضل نتيجة: " + saved.score + " / " + saved.total + "</small>" : "");
+      btn.innerHTML = '<span class="page-index">' + page.n + "</span>" +
+        "<strong>اختبر نفسي بالصفحة " + page.n + "</strong>" +
+        "<span>الأسئلة من " + page.from + " إلى " + page.to + " · " + count + " أسئلة</span>" +
+        (saved ? "<small>أفضل نتيجة: " + saved.score + " من " + saved.total + "</small>" : "<small>لم تُختبر بعد</small>");
       btn.addEventListener("click", function () { beginPage(page.n); });
       list.appendChild(btn);
     });
@@ -311,11 +312,11 @@
       '<div class="quiz-head">' +
         '<button class="ghost" id="back-home" type="button">الرئيسية</button>' +
         '<div class="progress"><i style="width:' + (((session.index) / total) * 100) + '%"></i></div>' +
-        '<span class="count">' + (session.index + 1) + " / " + total + "</span>" +
+        '<span class="count">' + (session.index + 1) + " من " + total + "</span>" +
         '<form class="jump jump-head" id="jump-form"><input id="jump-num" inputmode="numeric" aria-label="رقم السؤال" placeholder="رقم" /><button class="ghost" type="submit">اذهب</button></form>' +
       "</div>" +
       '<div class="dots" id="dots"></div>' +
-      (exam ? '<div class="exam-bar"><span>الوقت المتبقي ' + formatTime(remain) + '</span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
+      (exam ? '<div class="exam-bar"><span>الوقت المتبقي <bdi dir="ltr">' + formatTime(remain) + '</bdi></span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
       '<article class="qcard" id="qcard"></article>' +
       (exam ? '<div class="navgrid" id="navgrid"></div>' : "") +
       '<div class="navrow">' +
@@ -825,17 +826,20 @@
     })[0];
     var pct = result.total ? result.score / result.total : 0;
     var offset = (440 * (1 - pct)).toFixed(1);
+    var perfect = result.mistakes.length === 0;
+    var nextPage = result.mode === "page" && result.page && result.page < 6 ? result.page + 1 : 0;
+    var actions = "";
+    if (!perfect) actions += '<button class="primary" id="retry" type="button">أعد أخطائي</button>';
+    else if (nextPage) actions += '<button class="primary" id="next-page" type="button">الصفحة التالية</button>';
+    actions += '<button class="' + (perfect && !nextPage ? "primary" : "ghost") + '" id="home" type="button">' + (result.mode === "page" ? "الصفحات" : "الرئيسية") + "</button>";
     view.innerHTML =
       '<section class="results' + (pct >= 0.8 ? " is-high" : "") + '">' +
         '<div class="ring-wrap"><svg class="ring" viewBox="0 0 160 160" style="--offset:' + offset + '"><defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b74ff"/><stop offset="1" stop-color="#3ee0f0"/></linearGradient></defs><circle class="track" cx="80" cy="80" r="70"/><circle class="value" cx="80" cy="80" r="70"/></svg></div>' +
-        '<p class="score" id="score-num">0 / ' + result.total + "</p>" +
+        '<p class="score" id="score-num">0 من ' + result.total + "</p>" +
         "<p>الدقة حسب الموضوع</p>" +
         '<div class="bars" id="bars"></div>' +
-        "<p>" + (result.score === result.total ? "كل المواضيع مكتملة في هذه الجولة." : "أضعف موضوع الآن: <strong>" + topicName(weak) + "</strong>. أعد أسئلته الغلط قبل ما تنتقل.") + "</p>" +
-        '<div class="navrow">' +
-          '<button class="primary" id="retry" type="button">أعد أخطائي</button>' +
-          '<button class="ghost" id="home" type="button">' + (result.mode === "page" ? "الصفحات" : "الرئيسية") + "</button>" +
-        "</div>" +
+        "<p>" + (perfect ? "ممتاز، ولا غلطة." : "أضعف موضوع الآن: <strong>" + topicName(weak) + "</strong>. أعد أسئلته الغلط قبل ما تنتقل.") + "</p>" +
+        '<div class="navrow">' + actions + "</div>" +
       "</section>";
     var bars = document.getElementById("bars");
     Object.keys(result.byTopic).forEach(function (id) {
@@ -843,14 +847,14 @@
       var pct = Math.round((item.ok / item.total) * 100);
       var row = document.createElement("div");
       row.className = "bar";
-      row.innerHTML = "<span><b>" + topicName(id) + "</b><b>" + item.ok + "/" + item.total + "</b></span><i style='width:" + pct + "%'></i>";
+      row.innerHTML = "<span><b>" + topicName(id) + "</b><b>" + item.ok + " من " + item.total + "</b></span><i style='width:" + pct + "%'></i>";
       bars.appendChild(row);
     });
     var shown = 0;
     var scoreEl = document.getElementById("score-num");
     var tick = window.setInterval(function () {
       shown += 1;
-      scoreEl.innerHTML = '<bdi dir="ltr">' + shown + " / " + result.total + "</bdi>";
+      scoreEl.textContent = shown + " من " + result.total;
       if (shown >= result.score) window.clearInterval(tick);
     }, 28);
     if (pct >= 0.9) confetti();
@@ -858,11 +862,13 @@
       if (result.mode === "page") pagesScreen();
       else startScreen();
     });
-    document.getElementById("retry").addEventListener("click", function () {
-      if (!result.mistakes.length) return result.mode === "page" ? pagesScreen() : startScreen();
+    var retry = document.getElementById("retry");
+    if (retry) retry.addEventListener("click", function () {
       if (result.mode === "page") beginPage(result.page, result.mistakes);
       else begin("practice", result.mistakes);
     });
+    var nextBtn = document.getElementById("next-page");
+    if (nextBtn) nextBtn.addEventListener("click", function () { beginPage(nextPage); });
   }
 
   function paintSound() {
