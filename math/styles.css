@@ -431,10 +431,20 @@ html[data-theme="light"] .hero h1 {
   margin: 0 0 16px;
   color: var(--ink);
 }
-.math, .katex {
+.math, .katex, .katex-display, .katex-html, .math-run, bdi.math {
   direction: ltr;
   unicode-bidi: isolate;
+}
+.math, .katex, .katex-html {
   white-space: nowrap;
+}
+.math-run {
+  display: inline;
+}
+.answer-box input, .matrix-grid input {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
 }
 .math {
   display: inline-block;
