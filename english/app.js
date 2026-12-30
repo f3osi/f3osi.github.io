@@ -5,6 +5,7 @@
   var questions = data.questions;
   var state = load();
   var simTick = 0;
+  var PAIR_COLORS = ["#e8894a", "#5ec8c0", "#f0d56a", "#8ea0ff", "#ff8fab", "#7dcea0", "#c9a0ff"];
 
   function load() {
     try {
@@ -29,6 +30,13 @@
       .replace(/[^a-z0-9' ]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  }
+  function matchesQuery(hay, needle) {
+    var raw = String(needle || "").trim().toLowerCase();
+    if (!raw) return true;
+    if (String(hay || "").toLowerCase().indexOf(raw) !== -1) return true;
+    var latin = norm(raw);
+    return latin.length > 0 && norm(hay).indexOf(latin) !== -1;
   }
   function byId(id) {
     return questions.find(function (q) { return q.id === id; });
@@ -57,6 +65,90 @@
       var tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
     }
     return copy;
+  }
+  function reduceMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function scrollTop() {
+    window.scrollTo(0, 0);
+  }
+  function snapPassageMark() {
+    var mark = document.querySelector(".passage mark");
+    var passage = document.getElementById("passage");
+    if (!mark || !passage || passage.hidden) return;
+    var line = parseFloat(window.getComputedStyle(passage).lineHeight) || 25;
+    var markTop = mark.getBoundingClientRect().top - passage.getBoundingClientRect().top + passage.scrollTop;
+    passage.scrollTop = Math.max(0, Math.floor(markTop / line) * line);
+    if (mark.getBoundingClientRect().top < passage.getBoundingClientRect().top + 1) {
+      passage.scrollTop = Math.max(0, passage.scrollTop - line);
+    }
+  }
+  function fitFeedback() {
+    var box = document.querySelector(".feedback");
+    var scroller = box && box.querySelector(".feedback-scroll");
+    if (!box || !scroller) return;
+    scroller.style.maxHeight = "";
+    box.classList.remove("is-scroll");
+    if (window.innerWidth >= 800) return;
+    var nav = document.querySelector(".navrow");
+    var head = document.querySelector(".qhead") || document.querySelector(".sim-top");
+    var navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight;
+    var headBottom = head ? head.getBoundingClientRect().bottom : 0;
+    var limit = navTop - 14;
+    var top = box.getBoundingClientRect().top;
+    if (top < headBottom + 8) {
+      window.scrollTo(0, Math.max(0, window.scrollY + top - (headBottom + 8)));
+      top = box.getBoundingClientRect().top;
+    }
+    if (box.getBoundingClientRect().bottom <= limit) {
+      var settled = box.querySelector(".more-explain");
+      if (settled) settled.hidden = true;
+      return;
+    }
+    var room = limit - top;
+    if (room < 120) {
+      var shift = Math.min(Math.max(0, top - (headBottom + 8)), 120 - room);
+      if (shift > 1) window.scrollTo(0, window.scrollY + shift);
+      top = box.getBoundingClientRect().top;
+      room = limit - top;
+    }
+    var chrome = box.getBoundingClientRect().height - scroller.getBoundingClientRect().height;
+    var innerRoom = room - chrome;
+    var scrollTop = scroller.getBoundingClientRect().top;
+    var blocks = scroller.querySelectorAll(".status, .ex-card");
+    var fitBottom = scrollTop + Math.min(innerRoom, 64);
+    for (var i = 0; i < blocks.length; i++) {
+      var bottom = blocks[i].getBoundingClientRect().bottom;
+      if (bottom <= scrollTop + innerRoom - 2) fitBottom = bottom;
+    }
+    var maxH = Math.max(64, Math.ceil(fitBottom - scrollTop + 4));
+    var more = box.querySelector(".more-explain");
+    if (!more) {
+      more = document.createElement("p");
+      more.className = "more-explain";
+      more.textContent = "مرّر لباقي الشرح";
+      box.appendChild(more);
+    }
+    if (maxH < scroller.scrollHeight - 4) {
+      scroller.style.maxHeight = maxH + "px";
+      box.classList.add("is-scroll");
+      more.hidden = false;
+    } else {
+      more.hidden = true;
+    }
+  }
+  function revealFeedback() {
+    var box = document.querySelector(".feedback");
+    if (!box) return;
+    window.requestAnimationFrame(function () {
+      snapPassageMark();
+      window.scrollTo(0, 0);
+      window.requestAnimationFrame(function () {
+        snapPassageMark();
+        fitFeedback();
+        window.setTimeout(fitFeedback, 280);
+      });
+    });
   }
 
   function expectedList(q) {
@@ -96,12 +188,12 @@
   }
 
   var UNIT_LOOK = {
-    u1: { ar: "التقنية والتواصل", color: "#7c5cff", icon: "01" },
-    u2: { ar: "الجريمة والمبني للمجهول", color: "#ff6b81", icon: "02" },
-    u3: { ar: "السفر ودرجة الصفة", color: "#3ee0f0", icon: "03" },
-    u4: { ar: "الإعلام والضمائر", color: "#ffc45c", icon: "04" },
-    u5: { ar: "الذيول والإلزام", color: "#3ee0a0", icon: "05" },
-    read: { ar: "القراءة والفهم", color: "#ff9f6b", icon: "Aa" }
+    u1: { ar: "التقنية والتواصل", color: "#8ea0ff", icon: "01" },
+    u2: { ar: "الجريمة والمبني للمجهول", color: "#ef6b78", icon: "02" },
+    u3: { ar: "السفر ودرجة الصفة", color: "#5ec8c0", icon: "03" },
+    u4: { ar: "الإعلام والضمائر", color: "#f0d56a", icon: "04" },
+    u5: { ar: "الذيول والإلزام", color: "#3dbe8c", icon: "05" },
+    read: { ar: "القراءة والفهم", color: "#e8894a", icon: "Aa" }
   };
 
   function ring(pct, color) {
@@ -109,21 +201,38 @@
     return '<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="value" cx="18" cy="18" r="15.5" pathLength="100" stroke="' + color + '" stroke-dasharray="100" stroke-dashoffset="' + offset + '"></circle></svg>';
   }
 
+  function speakerIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4h3.2L12 17.2V6.8L8.2 10H5z" fill="currentColor" stroke="none"></path><path d="M15.2 9.2a3.6 3.6 0 0 1 0 5.6"></path><path d="M17.4 7a6.4 6.4 0 0 1 0 10"></path></svg>';
+  }
+  function backIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+  }
+
   function home() {
     stopSim();
     document.body.classList.remove("in-quiz");
+    document.body.classList.remove("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
+    scrollTop();
     var counts = {};
     questions.forEach(function (q) { counts[q.unit] = (counts[q.unit] || 0) + 1; });
     view.innerHTML =
       '<section class="home">' +
-        '<div class="hero-block"><i class="glow"></i><div class="hero-words" aria-hidden="true"><span>Does</span><span>passive</span><span>which</span><span>enough</span></div><p class="kicker">MEGA GOAL 2</p><h1>مراجعة الإنجليزي</h1><p>ورقة المعلم، بتصحيح فوري وشرح قصير. المحاكاة بدون تصحيح حتى التسليم.</p></div>' +
+        '<div class="hero-block">' +
+          '<div class="hero-rail" dir="ltr" aria-hidden="true"><span>Does</span><span>passive</span><span>which</span><span>enough</span><span>gotten</span></div>' +
+          '<p class="kicker">MEGA GOAL 2</p>' +
+          "<h1>مراجعة الإنجليزي</h1>" +
+          "<p>ورقة المعلم، بتصحيح فوري وشرح قصير. المحاكاة بدون تصحيح حتى التسليم.</p>" +
+          '<div class="hero-meta"><span>' + ltr(questions.length) + " سؤال</span><span>" + ltr(8) + " صفحات</span><span>تصحيح فوري</span></div>" +
+        "</div>" +
         '<button class="sim-cta" id="open-sim" type="button"><strong>محاكاة الاختبار</strong><span>أسئلة عشوائية من كل الوحدات، مؤقت، وشبكة أسئلة.</span></button>' +
-        '<div class="home-links"><button class="ghost" id="jump-pages" type="button"><strong>اختبر الصفحات</strong><span>اختبار لكل صفحة من الورقة</span></button><button class="ghost" id="open-rules" type="button"><strong>القواعد</strong><span>قواعد ومفردات مع بحث</span></button></div>' +
+        '<div class="home-links"><button id="jump-pages" type="button"><strong>اختبر الصفحات</strong><span>اختبار لكل صفحة من الورقة</span></button><button id="open-rules" type="button"><strong>القواعد</strong><span>قواعد ومفردات مع بحث</span></button></div>' +
+        '<div id="continue-row"></div>' +
         '<p class="section-label">الوحدات</p>' +
         '<div class="unit-grid" id="units"></div>' +
         '<p class="section-label" id="pages-label">صفحات الورقة</p>' +
-        '<div class="page-strip" id="pages"></div>' +
-        '<div id="continue-row"></div>' +
+        '<div class="page-grid" id="pages"></div>' +
         '<p class="hint">على الآيفون: Safari، ثم مشاركة، ثم إضافة إلى الشاشة الرئيسية. بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
       "</section>";
     var box = document.getElementById("units");
@@ -136,8 +245,16 @@
       btn.type = "button";
       btn.style.setProperty("--unit", look.color);
       btn.style.setProperty("--i", String(index));
-      btn.innerHTML = '<span class="ico">' + look.icon + "</span><strong>" + esc(unit.name) + "</strong><span>" + esc(look.ar) + "</span><small>" + ltr(counts[unit.id] || 0) + " سؤال</small>" + (best ? ring(pct, look.color) : '<small class="not-started">لم تبدأ</small>');
-      btn.addEventListener("click", function () { begin("practice", questions.filter(function (q) { return q.unit === unit.id; }).map(function (q) { return q.id; }), null, unit.id); });
+      btn.innerHTML =
+        '<span class="row"><span class="ico">' + look.icon + "</span>" +
+        (best ? ring(pct, look.color) : '<span class="status-chip">لم تبدأ</span>') +
+        "</span><strong>" + esc(unit.name) + "</strong>" +
+        '<span class="topic">' + esc(look.ar) + "</span>" +
+        '<span class="sub" dir="ltr">' + esc(unit.sub) + "</span>" +
+        "<small>" + ltr(counts[unit.id] || 0) + " سؤال" + (best ? " · أفضل " + ltr(pct) + "%" : "") + "</small>";
+      btn.addEventListener("click", function () {
+        begin("practice", questions.filter(function (q) { return q.unit === unit.id; }).map(function (q) { return q.id; }), null, unit.id);
+      });
       box.appendChild(btn);
     });
     data.pages.forEach(function (page) {
@@ -161,13 +278,31 @@
     document.getElementById("open-sim").addEventListener("click", simSetup);
     document.getElementById("open-rules").addEventListener("click", rulesScreen);
     document.getElementById("jump-pages").addEventListener("click", function () {
-      document.getElementById("pages-label").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("pages-label").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
     });
+    clearHomeFold();
+  }
+
+  function clearHomeFold() {
+    var label = document.querySelector(".home .section-label");
+    var card = document.querySelector(".unit-card");
+    if (!label || !card) return;
+    label.style.marginTop = "";
+    var limit = window.innerHeight;
+    var rect = card.getBoundingClientRect();
+    var labelRect = label.getBoundingClientRect();
+    if ((rect.top < limit && rect.bottom > limit) || (labelRect.top < limit && labelRect.bottom > limit)) {
+      label.style.marginTop = Math.ceil(limit - labelRect.top + 18) + "px";
+    }
   }
 
   function pagesScreen() {
     document.body.classList.remove("in-quiz");
-    view.innerHTML = '<section class="hero"><button class="ghost" id="back" type="button">الرئيسية</button><h1>اختبر الصفحات</h1><div class="page-list" id="pages"></div></section>';
+    document.body.classList.remove("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
+    scrollTop();
+    view.innerHTML = '<section class="hero"><button class="ghost back-home" id="back" type="button">الرئيسية</button><h1>اختبر الصفحات</h1><div class="page-list" id="pages"></div></section>';
     document.getElementById("back").addEventListener("click", home);
     data.pages.forEach(function (page) {
       var ids = questions.filter(function (q) { return q.page === page.n; }).map(function (q) { return q.id; });
@@ -183,30 +318,40 @@
 
   function rulesScreen() {
     document.body.classList.remove("in-quiz");
+    document.body.classList.remove("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
+    scrollTop();
     view.innerHTML =
       '<section class="hero rules">' +
-        '<button class="ghost" id="back" type="button">الرئيسية</button>' +
+        '<button class="ghost back-home" id="back" type="button">الرئيسية</button>' +
         "<h1>القواعد</h1>" +
-        '<input id="rule-search" type="search" placeholder="ابحث في القواعد والمفردات" />' +
+        '<input id="rule-search" type="search" dir="auto" placeholder="ابحث في القواعد والمفردات" />' +
         '<div id="rule-list"></div>' +
       "</section>";
     document.getElementById("back").addEventListener("click", home);
     var input = document.getElementById("rule-search");
     function paint() {
-      var q = norm(input.value);
-      var html = "<h2>Grammar</h2>";
+      var q = input.value;
+      var html = "";
+      var shown = 0;
+      var ruleHtml = "";
       data.rules.forEach(function (rule) {
-        var blob = norm(rule[0] + " " + rule[1]);
-        if (q && blob.indexOf(q) === -1) return;
-        html += '<article class="rule-card"><h3 dir="ltr">' + esc(rule[0]) + "</h3><p dir=\"ltr\">" + esc(rule[1]) + "</p></article>";
+        if (!matchesQuery(rule[0] + " " + rule[1], q)) return;
+        shown += 1;
+        ruleHtml += '<article class="rule-card"><h3 dir="ltr">' + esc(rule[0]) + '</h3><p dir="ltr">' + esc(rule[1]) + "</p></article>";
       });
-      html += "<h2>Vocabulary</h2>";
+      if (ruleHtml) html += "<h2>" + (q ? "نتائج القواعد" : "القواعد") + "</h2>" + ruleHtml;
+      var vocabHtml = "";
       data.vocab.forEach(function (row) {
-        var blob = norm(row[0] + " " + row[1]);
-        if (q && blob.indexOf(q) === -1 && String(row[1]).indexOf(input.value.trim()) === -1) return;
-        html += '<article class="vocab-row"><bdi dir="ltr">' + esc(row[0]) + "</bdi><span>" + esc(row[1]) + "</span></article>";
+        if (!matchesQuery(row[0] + " " + row[1], q)) return;
+        shown += 1;
+        vocabHtml += '<article class="vocab-row"><bdi dir="ltr">' + esc(row[0]) + "</bdi><span>" + esc(row[1]) + "</span></article>";
       });
+      if (vocabHtml) html += "<h2>المفردات</h2>" + vocabHtml;
+      if (!shown) html += '<p class="hint">ما لقينا نتيجة. جرّب كلمة ثانية.</p>';
       document.getElementById("rule-list").innerHTML = html;
+      liftFoldSliver();
     }
     input.addEventListener("input", paint);
     paint();
@@ -233,21 +378,24 @@
 
   function paintQuestion(sim) {
     document.body.classList.add("in-quiz");
+    document.body.classList.remove("in-sim");
     var session = state.session;
     var q = current();
     var answered = session.answers[q.id];
     var locked = !sim && answered && answered.checked;
+    document.body.classList.toggle("reading-locked", !!(q.passage && locked));
+    document.body.classList.toggle("answered", !!locked);
     var look = UNIT_LOOK[q.unit] || UNIT_LOOK.u1;
     var pct = Math.round(((session.index + 1) / session.ids.length) * 100);
     view.innerHTML =
       '<div class="qhead" style="--unit:' + look.color + '">' +
-        '<button class="back" id="back" type="button" aria-label="الرئيسية">→</button>' +
+        '<button class="back" id="back" type="button" aria-label="الرئيسية">' + backIcon() + "</button>" +
         '<div class="progress"><i style="transform:scaleX(' + (pct / 100) + ')"></i></div>' +
         '<span class="count">' + ltr(session.index + 1) + " من " + ltr(session.ids.length) + "</span>" +
-        '<button class="speak" id="speak" type="button" aria-label="استمع">▶</button>' +
+        '<button class="speak" id="speak" type="button" aria-label="استمع">' + speakerIcon() + "</button>" +
       "</div>" +
       (q.passage ? passageHtml(q, locked) : "") +
-      '<article class="qcard enter" id="qcard"></article>' +
+      '<article class="qcard enter" id="qcard" style="--unit:' + look.color + '"></article>' +
       '<div class="quiz-end-space" aria-hidden="true"></div>' +
       '<div class="navrow">' +
         '<button class="ghost" id="prev" type="button">السابق</button>' +
@@ -267,21 +415,64 @@
     });
     var speakBtn = document.getElementById("speak");
     if (speakBtn) speakBtn.addEventListener("click", function () { speak(q.speak || q.prompt); });
-    var toggle = document.getElementById("passage-toggle");
-    if (toggle) toggle.addEventListener("click", function () {
-      var panel = document.getElementById("passage");
-      panel.hidden = !panel.hidden;
-      toggle.textContent = panel.hidden ? "إظهار النص" : "إخفاء النص";
-    });
+    bindPassage();
+    if (!locked) scrollTop();
+    else revealFeedback();
+    snapPassageMark();
   }
 
   function passageHtml(q, locked) {
     var text = data.passages[q.passage];
     var html = esc(text);
     if (locked && q.highlight) {
-      html = html.replace(esc(q.highlight), '<mark>' + esc(q.highlight) + "</mark>");
+      html = html.replace(esc(q.highlight), "<mark>" + esc(q.highlight) + "</mark>");
     }
-    return '<section class="passage-wrap"><button class="ghost passage-toggle" id="passage-toggle" type="button">إخفاء النص</button><div class="passage" id="passage" dir="ltr">' + html + "</div></section>";
+    var open = !(state.session && state.session.passageClosed);
+    return '<section class="passage-wrap"><button class="ghost passage-toggle" id="passage-toggle" type="button"><span>نص القراءة</span><span>' + (open ? "إخفاء" : "إظهار") + '</span></button><div class="passage"' + (open ? "" : " hidden") + '><div class="passage-scroll" id="passage" dir="ltr">' + html + "</div></div></section>";
+  }
+
+  function bindPassage() {
+    var toggle = document.getElementById("passage-toggle");
+    if (!toggle) return;
+    toggle.addEventListener("click", function () {
+      var panel = document.getElementById("passage");
+      panel.hidden = !panel.hidden;
+      panel.parentElement.hidden = panel.hidden;
+      state.session.passageClosed = panel.hidden;
+      save();
+      toggle.innerHTML = "<span>نص القراءة</span><span>" + (panel.hidden ? "إظهار" : "إخفاء") + "</span>";
+      if (!panel.hidden) snapPassageMark();
+      if (document.querySelector(".feedback")) revealFeedback();
+    });
+  }
+
+  function promptHtml(q, answered, locked) {
+    var raw = String(q.prompt || "");
+    if (raw.indexOf("______") === -1) return esc(raw);
+    var values = answered && answered.values ? answered.values : [];
+    var index = 0;
+    return esc(raw).replace(/______/g, function () {
+      var value = values[index] || "";
+      index += 1;
+      if (value) {
+      var tone = "";
+      if (locked) tone = answered && answered.correct ? " is-locked" : " is-miss";
+      return '<span class="filled' + tone + '">' + esc(value) + "</span>";
+    }
+      return '<span class="gap">______</span>';
+    });
+  }
+
+  function syncPrompt(q) {
+    var prompt = document.getElementById("prompt");
+    if (!prompt || String(q.prompt || "").indexOf("______") === -1) return;
+    var count = q.blanks || 1;
+    var values = [];
+    for (var i = 0; i < count; i++) {
+      var input = document.getElementById("blank" + i);
+      values.push(input ? input.value : "");
+    }
+    prompt.innerHTML = promptHtml(q, { values: values }, false);
   }
 
   function fillCard(q, answered, locked, sim) {
@@ -290,7 +481,7 @@
     card.innerHTML =
       extra +
       '<div class="meta"><span>' + esc(unitName(q.unit)) + " · " + esc((UNIT_LOOK[q.unit] || {}).ar || "") + "</span></div>" +
-      '<p class="prompt" dir="ltr">' + esc(q.prompt) + "</p>" +
+      '<p class="prompt" id="prompt" dir="ltr">' + promptHtml(q, answered, locked) + "</p>" +
       '<div id="body"></div>' +
       '<div id="feedback"></div>';
     var body = document.getElementById("body");
@@ -300,6 +491,20 @@
     else if (q.kind === "match") paintMatch(q, answered, locked, sim, body);
     else paintFill(q, answered, locked, sim, body);
     if (locked && answered) showFeedback(q, answered.correct);
+    if (q.bank && !locked) {
+      var prompt = document.getElementById("prompt");
+      prompt.addEventListener("click", function (event) {
+        if (!event.target.classList.contains("filled")) return;
+        for (var i = 0; i < (q.blanks || 1); i++) {
+          var input = document.getElementById("blank" + i);
+          if (input) input.value = "";
+        }
+        Array.prototype.forEach.call(document.querySelectorAll(".chips .chip"), function (chip) {
+          chip.classList.remove("is-picked");
+        });
+        syncPrompt(q);
+      });
+    }
   }
 
   function paintChoices(q, answered, locked, sim, body) {
@@ -327,7 +532,7 @@
           renderSim();
           return;
         }
-        window.setTimeout(function () { commit(q, { value: String(original) }); }, 160);
+        window.setTimeout(function () { commit(q, { value: String(original) }); }, 140);
       });
       body.appendChild(btn);
     });
@@ -343,8 +548,13 @@
       btn.className = "big";
       btn.innerHTML = "<strong>" + pair[0] + "</strong><span>" + pair[1] + "</span>";
       if (locked) {
-        if (pair[0] === q.answer) btn.classList.add("is-right");
-        else if (answered && answered.value === pair[0]) btn.classList.add("is-wrong");
+        if (pair[0] === q.answer) {
+          btn.classList.add("is-right");
+          btn.insertAdjacentHTML("beforeend", '<span class="mark-result">✓</span>');
+        } else if (answered && answered.value === pair[0]) {
+          btn.classList.add("is-wrong");
+          btn.insertAdjacentHTML("beforeend", '<span class="mark-result">✕</span>');
+        }
       } else if (answered && answered.value === pair[0]) btn.classList.add("is-picked");
       btn.addEventListener("click", function () {
         if (locked) return;
@@ -367,11 +577,16 @@
     var slots = document.createElement("div");
     slots.className = "slots";
     slots.dir = "ltr";
-    if (!chosen.length) slots.textContent = "";
+    if (!chosen.length) {
+      var hint = document.createElement("span");
+      hint.className = "slot-hint";
+      hint.textContent = "اضغط الكلمات بالترتيب";
+      slots.appendChild(hint);
+    }
     chosen.forEach(function (word, idx) {
       var chip = document.createElement("button");
       chip.type = "button";
-      chip.className = "chip";
+      chip.className = "chip" + (state.session.justPlaced === word && idx === chosen.length - 1 ? " just-in" : "");
       chip.dir = "ltr";
       chip.textContent = word;
       chip.disabled = locked;
@@ -379,6 +594,7 @@
         if (locked) return;
         chosen.splice(idx, 1);
         used.splice(idx, 1);
+        state.session.justPlaced = "";
         state.session.answers[q.id] = { parts: chosen, used: used, value: chosen.join(" "), checked: false };
         save();
         sim ? renderSim() : render();
@@ -398,6 +614,7 @@
       btn.addEventListener("click", function () {
         chosen.push(word);
         used.push(i);
+        state.session.justPlaced = word;
         state.session.answers[q.id] = { parts: chosen, used: used, value: chosen.join(" "), checked: false };
         save();
         if (!sim && chosen.length === q.words.length) commit(q, { parts: chosen, used: used, value: chosen.join(" ") });
@@ -407,24 +624,54 @@
       pool.appendChild(btn);
     });
     body.appendChild(pool);
+    state.session.justPlaced = "";
+  }
+
+  function pairIndex(q, phrase) {
+    for (var i = 0; i < q.pairs.length; i++) if (q.pairs[i][0] === phrase) return i;
+    return -1;
+  }
+  function meaningOwner(map, meaning) {
+    var found = "";
+    Object.keys(map).forEach(function (key) { if (map[key] === meaning) found = key; });
+    return found;
   }
 
   function paintMatch(q, answered, locked, sim, body) {
-    var map = answered && answered.map ? answered.map : {};
+    var map = answered && answered.map ? Object.assign({}, answered.map) : {};
     var pick = answered && answered.pick ? answered.pick : "";
+    var hint = document.createElement("p");
+    hint.className = "match-hint";
+    hint.textContent = locked ? "كل رقم يربط العبارة بمعناها." : "اختر عبارة، ثم اختر معناها. الرقم نفسه يعني أنهما مرتبطان.";
+    body.appendChild(hint);
+    var labels = document.createElement("div");
+    labels.className = "match-labels";
+    labels.innerHTML = "<span>العبارات</span><span>المعاني</span>";
+    body.appendChild(labels);
     var grid = document.createElement("div");
     grid.className = "match";
     var left = document.createElement("div");
     var right = document.createElement("div");
     q.pairs.forEach(function (pair) {
+      var idx = pairIndex(q, pair[0]);
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "chip" + (pick === pair[0] ? " is-picked" : "") + (map[pair[0]] ? " is-paired" : "");
+      btn.className = "chip" + (pick === pair[0] ? " is-picked" : "");
       btn.dir = "ltr";
-      btn.textContent = pair[0];
+      if (map[pair[0]]) {
+        var okPair = !locked || map[pair[0]] === pair[1];
+        btn.classList.add(okPair ? "is-paired" : "is-miss");
+        btn.style.setProperty("--pair", PAIR_COLORS[idx % PAIR_COLORS.length]);
+        btn.innerHTML = '<span class="pair-no">' + (idx + 1) + "</span>" + esc(pair[0]);
+      } else btn.textContent = pair[0];
       btn.disabled = locked;
       btn.addEventListener("click", function () {
-        state.session.answers[q.id] = { map: map, pick: pair[0], checked: false };
+        if (map[pair[0]] && pick !== pair[0]) {
+          delete map[pair[0]];
+          state.session.answers[q.id] = { map: map, pick: pair[0], checked: false };
+        } else {
+          state.session.answers[q.id] = { map: map, pick: pair[0], checked: false };
+        }
         save();
         sim ? renderSim() : render();
       });
@@ -434,15 +681,27 @@
     if (!state.session.matchMeanings[q.id]) state.session.matchMeanings[q.id] = shuffle(q.pairs.map(function (pair) { return pair[1]; }));
     var meanings = state.session.matchMeanings[q.id];
     meanings.forEach(function (meaning) {
+      var owner = meaningOwner(map, meaning);
+      var idx = owner ? pairIndex(q, owner) : -1;
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "chip";
       btn.dir = "ltr";
-      btn.textContent = meaning;
+      if (owner) {
+        var correct = q.pairs[idx] && q.pairs[idx][1] === meaning;
+        var okPair = !locked || correct;
+        btn.classList.add(okPair ? "is-paired" : "is-miss");
+        btn.style.setProperty("--pair", PAIR_COLORS[Math.max(idx, 0) % PAIR_COLORS.length]);
+        btn.innerHTML = '<span class="pair-no">' + (idx + 1) + "</span>" + esc(meaning);
+      } else btn.textContent = meaning;
       btn.disabled = locked;
-      if (Object.keys(map).some(function (key) { return map[key] === meaning; })) btn.classList.add("is-paired");
       btn.addEventListener("click", function () {
-        if (!pick) return;
+        if (!pick) {
+          hint.textContent = "اختر العبارة أولاً، ثم المعنى.";
+          return;
+        }
+        var previous = meaningOwner(map, meaning);
+        if (previous) delete map[previous];
         map[pick] = meaning;
         var done = q.pairs.every(function (pair) { return map[pair[0]]; });
         state.session.answers[q.id] = { map: map, pick: "", checked: false };
@@ -458,45 +717,62 @@
   }
 
   function paintFill(q, answered, locked, sim, body) {
+    var count = q.kind === "forms" ? 2 : (q.blanks || 1);
+    var values = answered && answered.values ? answered.values.slice() : [];
     if (q.bank) {
       var chips = document.createElement("div");
       chips.className = "chips";
       q.bank.forEach(function (word) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "chip";
+        btn.className = "chip" + (values.indexOf(word) !== -1 ? " is-picked" : "");
+        if (locked && values.indexOf(word) !== -1) btn.classList.add(answered && answered.correct ? "is-hit" : "is-miss");
         btn.dir = "ltr";
         btn.textContent = word;
         btn.disabled = locked;
         btn.addEventListener("click", function () {
-          var input = document.getElementById("blank0");
-          if (input) input.value = word;
+          var target = document.getElementById("blank0");
+          for (var i = 0; i < count; i++) {
+            var input = document.getElementById("blank" + i);
+            if (input && !input.value) { target = input; break; }
+          }
+          if (target) target.value = word;
+          Array.prototype.forEach.call(chips.querySelectorAll(".chip"), function (chip) {
+            chip.classList.toggle("is-picked", chip.textContent === word);
+          });
+          syncPrompt(q);
         });
         chips.appendChild(btn);
       });
       body.appendChild(chips);
     }
-    var count = q.kind === "forms" ? 2 : (q.blanks || 1);
-    var values = answered && answered.values ? answered.values : [];
     for (var i = 0; i < count; i++) {
+      if (q.kind === "forms") {
+        var label = document.createElement("label");
+        label.className = "field-label";
+        label.setAttribute("for", "blank" + i);
+        label.textContent = i === 0 ? "past" : "past participle";
+        body.appendChild(label);
+      }
       var input = document.createElement("input");
       input.id = "blank" + i;
-      input.className = "blank";
+      input.className = q.bank ? "blank is-sr" : "blank";
       input.dir = "ltr";
       input.autocomplete = "off";
-      input.placeholder = q.kind === "forms" ? (i === 0 ? "past" : "past participle") : "اكتب الإجابة";
+      input.placeholder = q.kind === "forms" ? "" : "اكتب الإجابة";
       input.value = values[i] || "";
       input.disabled = locked;
+      input.addEventListener("input", function () { syncPrompt(q); });
       body.appendChild(input);
     }
     if (!locked) {
       var check = document.createElement("button");
-      check.className = "primary";
+      check.className = "primary check-btn";
       check.type = "button";
       check.textContent = sim ? "حفظ الإجابة" : "تحقق";
       check.addEventListener("click", function () {
         var vals = [];
-        for (var i = 0; i < count; i++) vals.push(document.getElementById("blank" + i).value);
+        for (var n = 0; n < count; n++) vals.push(document.getElementById("blank" + n).value);
         if (sim) {
           state.session.answers[q.id] = { values: vals, checked: false };
           save();
@@ -515,34 +791,79 @@
     save();
     haptic(ok);
     render();
-    if (ok) burst(document.querySelector(".choice.is-right, .big.is-right, .qcard"));
+    if (ok) burst(document.querySelector(".choice.is-right, .big.is-right, .filled.is-locked, .qcard"));
   }
 
   function rich(text) {
-    return esc(text).replace(/[A-Za-z][A-Za-z0-9'’+\-]*(?:\s+[A-Za-z][A-Za-z0-9'’+\-]*)*/g, function (chunk) {
-      return '<bdi class="en-chip" dir="ltr">' + chunk + "</bdi>";
-    });
+    var raw = String(text || "");
+    if (!/[A-Za-z]/.test(raw)) return esc(raw);
+    if (!/[\u0600-\u06FF]/.test(raw)) return '<bdi dir="ltr">' + esc(raw) + "</bdi>";
+    var out = "";
+    var i = 0;
+    function latin(ch) { return /[A-Za-z]/.test(ch); }
+    function arabic(ch) { return /[\u0600-\u06FF]/.test(ch); }
+    function runChar(ch) { return /[A-Za-z0-9'’+\-\/]/.test(ch); }
+    function joiner(ch) { return ch === " " || ch === "=" || ch === "→" || ch === ":" || ch === "," || ch === "." || ch === "?" || ch === "!" || ch === ";" || ch === "'" || ch === "’"; }
+    while (i < raw.length) {
+      if (!latin(raw[i])) {
+        var plain = i;
+        i += 1;
+        while (i < raw.length && !latin(raw[i])) i += 1;
+        out += esc(raw.slice(plain, i));
+        continue;
+      }
+      var start = i;
+      i += 1;
+      while (i < raw.length) {
+        if (runChar(raw[i])) { i += 1; continue; }
+        if (!joiner(raw[i])) break;
+        var j = i;
+        while (j < raw.length && (joiner(raw[j]) || raw[j] === " ")) j += 1;
+        if (j < raw.length && /[A-Za-z0-9]/.test(raw[j]) && !arabic(raw[j])) { i = j; continue; }
+        while (i < raw.length && /[.?!,;:]/.test(raw[i])) i += 1;
+        break;
+      }
+      var chunk = raw.slice(start, i).replace(/\s+$/, "");
+      var trail = raw.slice(start + chunk.length, i);
+      out += '<bdi class="en-chip" dir="ltr">' + esc(chunk) + "</bdi>" + esc(trail);
+    }
+    return out;
   }
 
   function showFeedback(q, ok) {
     var box = document.getElementById("feedback");
     var pack = q.explain;
     var html = '<div class="feedback ' + (ok ? "ok" : "bad") + '">';
-    html += '<p class="status">' + (ok ? "إجابة صحيحة" : "الإجابة الصحيحة: ") + (ok ? "" : '<bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi>") + "</p>";
-    html += '<article class="ex-card"><h3>القاعدة</h3><p>' + rich(pack.rule) + "</p></article>";
-    html += '<article class="ex-card"><h3>ليش صحيحة</h3><p>' + rich(pack.why) + "</p></article>";
+    if (ok) html += '<p class="status">إجابة صحيحة</p>';
+    else if (q.kind === "match") html += '<p class="status">راجع الأزواج</p>';
+    else html += '<p class="status">الإجابة الصحيحة: <bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi></p>";
+    html += '<article class="ex-card"><h3>القاعدة</h3><p dir="rtl">' + rich(pack.rule) + "</p></article>";
+    if (q.kind === "match") {
+      html += '<article class="ex-card"><h3>الأزواج</h3><ul class="pair-list">';
+      q.pairs.forEach(function (pair, idx) {
+        html += '<li><span class="pair-no" style="--pair:' + PAIR_COLORS[idx % PAIR_COLORS.length] + '">' + (idx + 1) + '</span><bdi dir="ltr">' + esc(pair[0] + " = " + pair[1]) + "</bdi></li>";
+      });
+      html += "</ul></article>";
+    } else {
+      html += '<article class="ex-card"><h3>ليش صحيحة</h3><p dir="rtl">' + rich(pack.why) + "</p></article>";
+    }
     if (pack.wrong && pack.wrong.length) {
       html += '<article class="ex-card"><h3>ليش الباقي غلط</h3>';
-      pack.wrong.forEach(function (line) { html += "<p>" + rich(line) + "</p>"; });
+      pack.wrong.forEach(function (line) { html += '<p dir="rtl">' + rich(line) + "</p>"; });
       html += "</article>";
     }
     if (pack.ar) html += '<article class="ex-card"><h3>المعنى</h3><p>' + esc(pack.ar) + "</p></article>";
-    html += '<article class="ex-card tip"><h3>انتبه</h3><p>' + rich(pack.tip) + "</p></article></div>";
+    html += '<article class="ex-card tip"><h3>انتبه</h3><p dir="rtl">' + rich(pack.tip) + "</p></article></div>";
     box.innerHTML = html;
+    var shell = box.firstElementChild;
+    var scroll = document.createElement("div");
+    scroll.className = "feedback-scroll";
+    while (shell.firstChild) scroll.appendChild(shell.firstChild);
+    shell.appendChild(scroll);
   }
 
   function ripple(btn, event) {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reduceMotion()) return;
     var dot = document.createElement("span");
     dot.className = "ripple";
     var rect = btn.getBoundingClientRect();
@@ -552,23 +873,25 @@
   }
 
   function burst(origin) {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reduceMotion()) return;
+    var existing = document.querySelector(".confetti");
+    if (existing) existing.remove();
     var rect = origin ? origin.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
     var layer = document.createElement("div");
     layer.className = "confetti";
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 16; i++) {
       var bit = document.createElement("i");
-      var angle = (Math.PI * 2 * i) / 12 + 0.3;
-      var dist = 36 + (i % 4) * 16;
+      var angle = (Math.PI * 2 * i) / 16 + (i % 3) * 0.35;
+      var dist = 28 + ((i * 17) % 46);
       bit.style.left = (rect.left + rect.width / 2) + "px";
-      bit.style.top = (rect.top + rect.height / 2) + "px";
-      bit.style.background = i % 3 === 0 ? "#3ee0f0" : i % 3 === 1 ? "#7c5cff" : "#ffc45c";
+      bit.style.top = (rect.top + Math.min(rect.height / 2, 72)) + "px";
+      bit.style.background = i % 3 === 0 ? "#e8894a" : i % 3 === 1 ? "#f0d56a" : "#5ec8c0";
       bit.style.setProperty("--dx", Math.round(Math.cos(angle) * dist) + "px");
-      bit.style.setProperty("--dy", Math.round(Math.sin(angle) * dist - 18) + "px");
+      bit.style.setProperty("--dy", Math.round(Math.sin(angle) * dist - 28) + "px");
       layer.appendChild(bit);
     }
     document.body.appendChild(layer);
-    window.setTimeout(function () { layer.remove(); }, 640);
+    window.setTimeout(function () { if (layer.parentNode) layer.remove(); }, 640);
   }
 
   function finishPractice() {
@@ -596,29 +919,72 @@
 
   function showPracticeResults() {
     document.body.classList.remove("in-quiz");
+    document.body.classList.remove("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
+    scrollTop();
     var result = state.session.result;
+    var pct = Math.round(result.score / result.total * 100);
+    var unitLabel = state.session.unit ? unitName(state.session.unit) : (state.session.page ? "الصفحة " + state.session.page : "تدريب");
     view.innerHTML =
       '<section class="hero results">' +
+        '<p class="kicker">' + esc(unitLabel) + "</p>" +
         "<h1>النتيجة</h1>" +
+        '<div class="score-orb" style="--pct:' + pct + '"><p class="percent"><bdi dir="ltr">' + pct + '%</bdi></p></div>' +
         '<p class="score">' + ltr(result.score) + " من " + ltr(result.total) + "</p>" +
-        (result.mistakes.length ? '<button class="primary" id="retry" type="button">أعد أخطائي</button>' : "<p>ممتاز، ولا غلطة.</p>") +
-        '<button class="ghost" id="home" type="button">الرئيسية</button>' +
+        '<p class="pill">' + (pct >= 90 ? "ممتاز" : pct >= 80 ? "جيد جداً" : pct >= 70 ? "جيد" : pct >= 60 ? "مقبول" : "يحتاج مراجعة") + "</p>" +
+        (result.mistakes.length ? '<p class="result-note">أخطاء تحتاج إعادة: ' + ltr(result.mistakes.length) + "</p>" : '<p class="result-note">ممتاز، ولا غلطة.</p>') +
+        '<div class="miss-list" id="miss-list"></div>' +
+        '<div class="result-actions">' +
+          (result.mistakes.length ? '<button class="primary" id="retry" type="button">أعد أخطائي</button>' : "") +
+          '<button class="ghost" id="home" type="button">الرئيسية</button>' +
+        "</div>" +
       "</section>";
+    result.mistakes.slice(0, 4).forEach(function (id) {
+      var q = byId(id);
+      var row = document.createElement("article");
+      row.className = "miss-row";
+      row.innerHTML = '<p dir="ltr">' + esc(q.prompt) + '</p><small>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + "</bdi></small>";
+      document.getElementById("miss-list").appendChild(row);
+    });
     var retry = document.getElementById("retry");
     if (retry) retry.addEventListener("click", function () { begin("practice", result.mistakes); });
     document.getElementById("home").addEventListener("click", home);
+    liftFoldSliver();
+  }
+
+  function liftFoldSliver() {
+    var limit = window.innerHeight;
+    var nodes = document.querySelectorAll(".miss-row, .rule-card, .review");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].style.marginTop = "";
+      var rect = nodes[i].getBoundingClientRect();
+      var visible = limit - rect.top;
+      if (rect.top < limit && rect.bottom > limit && visible > 0 && visible < 52) {
+        nodes[i].style.marginTop = Math.ceil(limit - rect.top + 14) + "px";
+      }
+    }
   }
 
   function simSetup() {
     stopSim();
     document.body.classList.remove("in-quiz");
+    document.body.classList.remove("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
+    scrollTop();
     view.innerHTML =
       '<section class="hero">' +
-        '<button class="ghost" id="back" type="button">الرئيسية</button>' +
+        '<button class="ghost back-home" id="back" type="button">الرئيسية</button>' +
         "<h1>محاكاة الاختبار</h1>" +
         "<p>أسئلة عشوائية متوازنة من الوحدات، وترتيب الاختيارات يتغير. لا يظهر التصحيح إلا بعد التسليم.</p>" +
-        '<button class="sim-card" id="short" type="button"><strong>قصير</strong><span>' + ltr(15) + " سؤال · " + ltr(20) + " دقيقة</span></button>" +
+        '<button class="sim-card is-short" id="short" type="button"><strong>قصير</strong><span>' + ltr(15) + " سؤال · " + ltr(20) + " دقيقة</span></button>" +
         '<button class="sim-card" id="full" type="button"><strong>كامل</strong><span>' + ltr(30) + " سؤال · " + ltr(45) + " دقيقة</span></button>" +
+        '<div class="sim-units" aria-hidden="true">' + data.units.map(function (unit) {
+          var look = UNIT_LOOK[unit.id];
+          return '<span style="--unit:' + look.color + '">' + look.icon + "</span>";
+        }).join("") + "</div>" +
+        (state.lastSim ? '<p class="sim-last">آخر محاكاة: <bdi dir="ltr">' + state.lastSim.percent + "%</bdi></p>" : '<p class="sim-last">كل وحدة تدخل في السحب، والقراءة معها.</p>') +
       "</section>";
     document.getElementById("back").addEventListener("click", home);
     document.getElementById("short").addEventListener("click", function () { beginSim(15, 20); });
@@ -652,6 +1018,7 @@
       answers: {},
       flags: {},
       orders: orders,
+      matchMeanings: {},
       started: Date.now(),
       endsAt: Date.now() + minutes * 60 * 1000,
       duration: minutes * 60,
@@ -686,21 +1053,28 @@
     if (session.finished) return showSimResults();
     if (remain() <= 0) return finishSim(true);
     document.body.classList.add("in-quiz");
+    document.body.classList.add("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
     var q = current();
     var answered = session.answers[q.id];
+    var look = UNIT_LOOK[q.unit] || UNIT_LOOK.u1;
     view.innerHTML =
       '<div class="sim-top">' +
         '<div class="sim-top-row">' +
-          '<button class="ghost" id="exit" type="button">خروج</button>' +
+          '<button class="ghost flag" id="exit" type="button">خروج</button>' +
           '<div class="timer" id="sim-timer"></div>' +
           '<span class="count">' + ltr(session.index + 1) + " من " + ltr(session.ids.length) + "</span>" +
         "</div>" +
-        '<button class="ghost flag' + (session.flags[q.id] ? " is-on" : "") + '" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button>" +
+        '<div class="sim-tools">' +
+          '<button class="speak" id="speak" type="button" aria-label="استمع">' + speakerIcon() + "</button>" +
+          '<button class="ghost flag' + (session.flags[q.id] ? " is-on" : "") + '" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button>" +
+          '<button class="ghost flag" id="submit" type="button">تسليم</button>' +
+        "</div>" +
       "</div>" +
       (q.passage ? passageHtml(q, false) : "") +
-      '<article class="qcard" id="qcard"></article>' +
+      '<article class="qcard" id="qcard" style="--unit:' + look.color + '"></article>' +
       '<div class="grid" id="grid"></div>' +
-      '<button class="primary submit" id="submit" type="button">تسليم الاختبار</button>' +
       '<div class="quiz-end-space" aria-hidden="true"></div>' +
       '<div class="navrow">' +
         '<button class="ghost" id="prev" type="button">السابق</button>' +
@@ -718,10 +1092,12 @@
       btn.addEventListener("click", function () { saveDraft(); session.index = i; save(); renderSim(); });
       grid.appendChild(btn);
     });
+    var nowBtn = grid.querySelector(".is-now");
+    if (nowBtn && nowBtn.scrollIntoView) nowBtn.scrollIntoView({ inline: "center", block: "nearest" });
     paintTimer();
     stopSim();
     simTick = setInterval(paintTimer, 1000);
-    document.getElementById("exit").addEventListener("click", function () { saveDraft(); stopSim(); home(); });
+    document.getElementById("exit").addEventListener("click", confirmExit);
     document.getElementById("flag").addEventListener("click", function () {
       saveDraft();
       session.flags[q.id] = !session.flags[q.id];
@@ -740,11 +1116,9 @@
     });
     var speakBtn = document.getElementById("speak");
     if (speakBtn) speakBtn.addEventListener("click", function () { speak(q.speak || q.prompt); });
-    var toggle = document.getElementById("passage-toggle");
-    if (toggle) toggle.addEventListener("click", function () {
-      var panel = document.getElementById("passage");
-      panel.hidden = !panel.hidden;
-    });
+    bindPassage();
+    scrollTop();
+    window.requestAnimationFrame(fitSimCard);
   }
 
   function saveDraft() {
@@ -757,8 +1131,37 @@
       if (!input) return;
       vals.push(input.value);
     }
-    state.session.answers[q.id] = { values: vals, checked: false };
+    var filled = vals.some(function (value) { return String(value || "").trim(); });
+    if (filled) state.session.answers[q.id] = { values: vals, checked: false };
+    else delete state.session.answers[q.id];
     save();
+  }
+
+  function confirmExit() {
+    saveDraft();
+    var box = document.createElement("div");
+    box.className = "modal";
+    box.innerHTML = '<div class="modal-card"><h2>تخرج من المحاكاة؟</h2><p>الوقت يستمر، وتقدر ترجع من الرئيسية.</p><button class="primary" id="stay" type="button">كمّل الاختبار</button><button class="ghost" id="leave" type="button">خروج</button></div>';
+    document.body.appendChild(box);
+    document.getElementById("stay").addEventListener("click", function () { box.remove(); });
+    document.getElementById("leave").addEventListener("click", function () { box.remove(); stopSim(); home(); });
+  }
+
+  function fitSimCard() {
+    if (!document.body.classList.contains("in-sim") || window.innerWidth >= 800) return;
+    var grid = document.querySelector(".grid");
+    var card = document.querySelector(".qcard");
+    if (!grid || !card) return;
+    var gridTop = grid.getBoundingClientRect().top;
+    var cardBot = card.getBoundingClientRect().bottom;
+    if (cardBot <= gridTop - 8) return;
+    var topBar = document.querySelector(".sim-top");
+    var anchor = document.querySelector(".passage-toggle") || card;
+    var minTop = (topBar ? topBar.getBoundingClientRect().bottom : 0) + 8;
+    var room = anchor.getBoundingClientRect().top - minTop;
+    var delta = cardBot - (gridTop - 8);
+    if (room <= 0) return;
+    window.scrollTo(0, window.scrollY + Math.min(delta, room));
   }
 
   function confirmSubmit() {
@@ -811,14 +1214,18 @@
   function showSimResults() {
     stopSim();
     document.body.classList.remove("in-quiz");
+    document.body.classList.remove("in-sim");
+    document.body.classList.remove("reading-locked");
+    document.body.classList.remove("answered");
+    scrollTop();
     var result = state.lastSim;
     if (!result) return home();
     var gradeLabel = result.percent >= 90 ? "ممتاز" : result.percent >= 80 ? "جيد جداً" : result.percent >= 70 ? "جيد" : result.percent >= 60 ? "مقبول" : "يحتاج مراجعة";
     view.innerHTML =
       '<section class="hero results">' +
         "<h1>نتيجة المحاكاة</h1>" +
+        '<div class="score-orb" style="--pct:' + result.percent + '"><p class="percent"><bdi dir="ltr">' + result.percent + "%</bdi></p></div>" +
         '<p class="score">' + ltr(result.score) + " من " + ltr(result.total) + "</p>" +
-        '<p class="percent"><bdi dir="ltr">' + result.percent + "%</bdi></p>" +
         '<p class="pill">' + gradeLabel + "</p>" +
         "<p>الوقت: " + ltr(formatTime(result.used)) + (result.timedOut ? " · انتهى الوقت" : "") + "</p>" +
         '<div id="bars"></div>' +
@@ -833,20 +1240,21 @@
       var item = result.byUnit[id];
       var row = document.createElement("div");
       row.className = "bar";
-      row.innerHTML = "<span>" + esc(unitName(id)) + "</span><b>" + ltr(item.ok) + " من " + ltr(item.total) + "</b><i style=\"width:" + Math.round(item.ok / item.total * 100) + "%\"></i>";
+      row.innerHTML = "<span>" + esc(unitName(id)) + "</span> · <b>" + ltr(item.ok) + " من " + ltr(item.total) + '</b><i style="width:' + Math.round(item.ok / item.total * 100) + '%"></i>';
       document.getElementById("bars").appendChild(row);
     });
     result.rows.forEach(function (row, i) {
       var q = byId(row.id);
       var card = document.createElement("article");
       card.className = "review " + (row.correct ? "ok" : "bad");
-      card.innerHTML = "<h2>سؤال " + ltr(i + 1) + '</h2><p dir="ltr">' + esc(q.prompt) + '</p><p>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + "</bdi></p><p>" + esc(q.explain.why) + "</p>";
+      card.innerHTML = "<h2>سؤال " + ltr(i + 1) + '</h2><p dir="ltr">' + esc(q.prompt) + '</p><p>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + '</bdi></p><p dir="rtl">' + rich(q.explain.why) + "</p>";
       document.getElementById("review").appendChild(card);
     });
     var retry = document.getElementById("retry");
     if (retry) retry.addEventListener("click", function () { begin("practice", result.mistakes); });
     document.getElementById("again").addEventListener("click", simSetup);
     document.getElementById("home").addEventListener("click", home);
+    liftFoldSliver();
   }
 
   window.addEventListener("pagehide", function () {
@@ -858,7 +1266,11 @@
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function () {
-      document.getElementById("offline-badge").hidden = false;
+      var badge = document.getElementById("offline-badge");
+      function paintBadge() { if (badge) badge.hidden = navigator.onLine; }
+      paintBadge();
+      window.addEventListener("online", paintBadge);
+      window.addEventListener("offline", paintBadge);
     }).catch(function () {});
   }
 
