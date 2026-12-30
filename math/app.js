@@ -163,6 +163,7 @@
           '<button class="mode practice" id="start-practice" type="button"><span class="ico">' + icon("practice") + '</span><strong>تدريب</strong><span>تصحيح فوري، تلميح، وحل خطوة بخطوة.</span></button>' +
           '<button class="mode exam" id="start-exam" type="button"><span class="ico">' + icon("exam") + '</span><strong>اختبار</strong><span>مؤقت، شبكة أسئلة، ثم تقرير النتيجة.</span></button>' +
         "</div>" +
+        '<button class="pages-entry" id="open-pages" type="button"><strong>اختبر الصفحات</strong><span>اختبر نفسك بصفحة واحدة من ورقة المراجعة.</span></button>' +
         '<form class="jump" id="home-jump"><label for="home-jump-num">روح لسؤال برقمه</label><input id="home-jump-num" inputmode="numeric" placeholder="من 1 إلى 56" /><button class="ghost" type="submit">افتح السؤال</button></form>' +
         '<div class="continue-row" id="continue-row"></div>' +
         '<p class="hint-install">على الآيفون: افتح الصفحة في Safari، اضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية». بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
@@ -206,11 +207,13 @@
       event.preventDefault();
       jumpTo(document.getElementById("home-jump-num").value);
     });
+    document.getElementById("open-pages").addEventListener("click", pagesScreen);
     document.getElementById("start-practice").addEventListener("click", function () { begin("practice"); });
     document.getElementById("start-exam").addEventListener("click", function () { begin("exam"); });
     document.getElementById("reset").addEventListener("click", function () {
       state.session = null;
       state.last = null;
+      state.pageBest = {};
       save();
       startScreen();
     });
@@ -219,6 +222,56 @@
   function pool() {
     var filter = state.filter || "all";
     return questions.filter(function (q) { return filter === "all" || q.topic === filter; });
+  }
+
+  var PAGES = [
+    { n: 1, from: 1, to: 12 },
+    { n: 2, from: 13, to: 22 },
+    { n: 3, from: 23, to: 31 },
+    { n: 4, from: 32, to: 42 },
+    { n: 5, from: 43, to: 49 },
+    { n: 6, from: 50, to: 56 }
+  ];
+
+  function pageByNumber(n) {
+    return PAGES.filter(function (page) { return page.n === n; })[0];
+  }
+
+  function pageIds(page) {
+    return questions.filter(function (q) { return q.id >= page.from && q.id <= page.to; }).map(function (q) { return q.id; });
+  }
+
+  function pagesScreen() {
+    var best = state.pageBest || {};
+    view.innerHTML =
+      '<section class="hero pages-hero">' +
+        '<button class="ghost" id="pages-home" type="button">الرئيسية</button>' +
+        "<h1>اختبر الصفحات</h1>" +
+        "<p>اختر صفحة من ورقة المراجعة. الأسئلة تظهر بنفس ترتيب الورقة.</p>" +
+        '<div class="page-list" id="page-list"></div>' +
+      "</section>";
+    var list = document.getElementById("page-list");
+    PAGES.forEach(function (page) {
+      var count = page.to - page.from + 1;
+      var saved = best[page.n];
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "page-card";
+      btn.innerHTML = "<strong>اختبر نفسي بالصفحة " + page.n + "</strong>" +
+        '<span>الأسئلة <bdi dir="ltr">' + page.from + "–" + page.to + "</bdi> · " + count + " أسئلة</span>" +
+        (saved ? "<small>أفضل نتيجة: " + saved.score + " / " + saved.total + "</small>" : "");
+      btn.addEventListener("click", function () { beginPage(page.n); });
+      list.appendChild(btn);
+    });
+    document.getElementById("pages-home").addEventListener("click", startScreen);
+  }
+
+  function beginPage(n, ids) {
+    var page = pageByNumber(n);
+    begin("page", ids || pageIds(page));
+    state.session.page = n;
+    state.session.pageFull = !ids;
+    save();
   }
 
   function begin(mode, ids) {
@@ -275,7 +328,10 @@
     if (exam) paintNav();
     bindSwipe();
 
-    document.getElementById("back-home").addEventListener("click", startScreen);
+    document.getElementById("back-home").addEventListener("click", function () {
+      if (session.mode === "page") pagesScreen();
+      else startScreen();
+    });
     document.getElementById("jump-form").addEventListener("submit", function (event) {
       event.preventDefault();
       jumpTo(document.getElementById("jump-num").value);
@@ -750,8 +806,14 @@
       rows: rows,
       byTopic: byTopic,
       mistakes: rows.filter(function (r) { return !r.correct; }).map(function (r) { return r.id; }),
-      mode: session.mode
+      mode: session.mode,
+      page: session.page || null
     };
+    if (session.mode === "page" && session.pageFull) {
+      state.pageBest = state.pageBest || {};
+      var prev = state.pageBest[session.page];
+      if (!prev || score > prev.score) state.pageBest[session.page] = { score: score, total: rows.length };
+    }
     session.finished = true;
     save();
     showResults(state.last);
@@ -772,7 +834,7 @@
         "<p>" + (result.score === result.total ? "كل المواضيع مكتملة في هذه الجولة." : "أضعف موضوع الآن: <strong>" + topicName(weak) + "</strong>. أعد أسئلته الغلط قبل ما تنتقل.") + "</p>" +
         '<div class="navrow">' +
           '<button class="primary" id="retry" type="button">أعد أخطائي</button>' +
-          '<button class="ghost" id="home" type="button">الرئيسية</button>' +
+          '<button class="ghost" id="home" type="button">' + (result.mode === "page" ? "الصفحات" : "الرئيسية") + "</button>" +
         "</div>" +
       "</section>";
     var bars = document.getElementById("bars");
@@ -792,10 +854,14 @@
       if (shown >= result.score) window.clearInterval(tick);
     }, 28);
     if (pct >= 0.9) confetti();
-    document.getElementById("home").addEventListener("click", startScreen);
+    document.getElementById("home").addEventListener("click", function () {
+      if (result.mode === "page") pagesScreen();
+      else startScreen();
+    });
     document.getElementById("retry").addEventListener("click", function () {
-      if (!result.mistakes.length) return startScreen();
-      begin("practice", result.mistakes);
+      if (!result.mistakes.length) return result.mode === "page" ? pagesScreen() : startScreen();
+      if (result.mode === "page") beginPage(result.page, result.mistakes);
+      else begin("practice", result.mistakes);
     });
   }
 
