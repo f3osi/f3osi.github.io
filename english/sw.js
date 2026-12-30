@@ -1,4 +1,4 @@
-var CACHE = "mamdouh-english-v1";
+var CACHE = "mamdouh-english-v2";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -14,7 +14,10 @@ var PRECACHE = [
   "./fonts/plex-sans-600.woff2",
   "./fonts/plex-sans-700.woff2",
   "./fonts/plex-ar-400.woff2",
-  "./fonts/plex-ar-600.woff2"
+  "./fonts/plex-ar-600.woff2",
+  "./fonts/syne-800.woff2",
+  "./fonts/kufi-800.woff2",
+  "./fonts/montserrat-800.woff2"
 ];
 
 self.addEventListener("install", function (event) {

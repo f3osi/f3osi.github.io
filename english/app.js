@@ -11,7 +11,7 @@
       var raw = localStorage.getItem(STORE);
       if (raw) return JSON.parse(raw);
     } catch (err) {}
-    return { session: null, pageBest: {}, lastSim: null };
+    return { session: null, pageBest: {}, unitBest: {}, lastSim: null };
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) {}
@@ -95,32 +95,60 @@
     return String(q.answer);
   }
 
+  var UNIT_LOOK = {
+    u1: { ar: "التقنية والتواصل", color: "#7c5cff", icon: "01" },
+    u2: { ar: "الجريمة والمبني للمجهول", color: "#ff6b81", icon: "02" },
+    u3: { ar: "السفر ودرجة الصفة", color: "#3ee0f0", icon: "03" },
+    u4: { ar: "الإعلام والضمائر", color: "#ffc45c", icon: "04" },
+    u5: { ar: "الذيول والإلزام", color: "#3ee0a0", icon: "05" },
+    read: { ar: "القراءة والفهم", color: "#ff9f6b", icon: "Aa" }
+  };
+
+  function ring(pct, color) {
+    var offset = 100 - Math.max(0, Math.min(100, pct));
+    return '<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="value" cx="18" cy="18" r="15.5" pathLength="100" stroke="' + color + '" stroke-dasharray="100" stroke-dashoffset="' + offset + '"></circle></svg>';
+  }
+
   function home() {
     stopSim();
+    document.body.classList.remove("in-quiz");
     var counts = {};
     questions.forEach(function (q) { counts[q.unit] = (counts[q.unit] || 0) + 1; });
     view.innerHTML =
-      '<section class="hero">' +
-        '<p class="kicker">Mega Goal 2</p>' +
-        "<h1>مراجعة الإنجليزي</h1>" +
-        "<p>أسئلة ورقة المعلم، مع تصحيح فوري وشرح قصير. المحاكاة بدون تصحيح حتى التسليم.</p>" +
+      '<section class="home">' +
+        '<div class="hero-block"><i class="glow"></i><p class="kicker">MEGA GOAL 2</p><h1>مراجعة الإنجليزي</h1><p>ورقة المعلم، بتصحيح فوري وشرح قصير. المحاكاة بدون تصحيح حتى التسليم.</p></div>' +
+        '<button class="sim-cta" id="open-sim" type="button"><strong>محاكاة الاختبار</strong><span>أسئلة عشوائية من كل الوحدات، مؤقت، وشبكة أسئلة.</span></button>' +
+        '<p class="section-label">الوحدات</p>' +
         '<div class="unit-grid" id="units"></div>' +
-        '<button class="sim-card" id="open-sim" type="button"><strong>محاكاة الاختبار</strong><span>أسئلة عشوائية من كل الوحدات، مؤقت، وشبكة أسئلة.</span></button>' +
-        '<div class="row-actions">' +
-          '<button class="ghost" id="open-pages" type="button">اختبر الصفحات</button>' +
-          '<button class="ghost" id="open-rules" type="button">القواعد</button>' +
-        "</div>" +
+        '<p class="section-label">اختبر الصفحات</p>' +
+        '<div class="page-strip" id="pages"></div>' +
+        '<button class="rules-entry" id="open-rules" type="button"><strong>القواعد</strong><span>مراجعة سريعة للقواعد والمفردات، مع بحث.</span></button>' +
         '<div id="continue-row"></div>' +
         '<p class="hint">على الآيفون: Safari، ثم مشاركة، ثم إضافة إلى الشاشة الرئيسية. بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
       "</section>";
     var box = document.getElementById("units");
-    data.units.forEach(function (unit) {
+    data.units.forEach(function (unit, index) {
+      var look = UNIT_LOOK[unit.id];
+      var best = state.unitBest && state.unitBest[unit.id];
+      var pct = best ? Math.round(best.score / best.total * 100) : 0;
       var btn = document.createElement("button");
       btn.className = "unit-card";
       btn.type = "button";
-      btn.innerHTML = "<strong>" + esc(unit.name) + "</strong><span>" + esc(unit.sub) + "</span><small>" + ltr(counts[unit.id] || 0) + " سؤال</small>";
-      btn.addEventListener("click", function () { begin("practice", questions.filter(function (q) { return q.unit === unit.id; }).map(function (q) { return q.id; })); });
+      btn.style.setProperty("--unit", look.color);
+      btn.style.setProperty("--i", String(index));
+      btn.innerHTML = '<span class="ico">' + look.icon + "</span><strong>" + esc(unit.name) + "</strong><span>" + esc(look.ar) + "</span><small>" + ltr(counts[unit.id] || 0) + " سؤال</small>" + ring(pct, look.color);
+      btn.addEventListener("click", function () { begin("practice", questions.filter(function (q) { return q.unit === unit.id; }).map(function (q) { return q.id; }), null, unit.id); });
       box.appendChild(btn);
+    });
+    data.pages.forEach(function (page) {
+      var ids = questions.filter(function (q) { return q.page === page.n; });
+      var best = state.pageBest[page.n];
+      var btn = document.createElement("button");
+      btn.className = "page-chip";
+      btn.type = "button";
+      btn.innerHTML = "<strong>" + esc(page.title) + "</strong><span>" + esc(page.sub) + "</span><small>" + (best ? "أفضل " + ltr(best.score) + "/" + ltr(best.total) : ltr(ids.length) + " سؤال") + "</small>";
+      btn.addEventListener("click", function () { begin("page", ids.map(function (q) { return q.id; }), page.n); });
+      document.getElementById("pages").appendChild(btn);
     });
     if (state.session && !state.session.finished) {
       var cont = document.createElement("button");
@@ -131,11 +159,11 @@
       document.getElementById("continue-row").appendChild(cont);
     }
     document.getElementById("open-sim").addEventListener("click", simSetup);
-    document.getElementById("open-pages").addEventListener("click", pagesScreen);
     document.getElementById("open-rules").addEventListener("click", rulesScreen);
   }
 
   function pagesScreen() {
+    document.body.classList.remove("in-quiz");
     view.innerHTML = '<section class="hero"><button class="ghost" id="back" type="button">الرئيسية</button><h1>اختبر الصفحات</h1><div class="page-list" id="pages"></div></section>';
     document.getElementById("back").addEventListener("click", home);
     data.pages.forEach(function (page) {
@@ -151,6 +179,7 @@
   }
 
   function rulesScreen() {
+    document.body.classList.remove("in-quiz");
     view.innerHTML =
       '<section class="hero rules">' +
         '<button class="ghost" id="back" type="button">الرئيسية</button>' +
@@ -180,8 +209,8 @@
     paint();
   }
 
-  function begin(mode, ids, page) {
-    state.session = { mode: mode, ids: ids, index: 0, answers: {}, flags: {}, page: page || null, finished: false, started: Date.now() };
+  function begin(mode, ids, page, unit) {
+    state.session = { mode: mode, ids: ids, index: 0, answers: {}, flags: {}, page: page || null, unit: unit || null, finished: false, started: Date.now() };
     save();
     render();
   }
@@ -200,17 +229,23 @@
   }
 
   function paintQuestion(sim) {
+    document.body.classList.add("in-quiz");
     var session = state.session;
     var q = current();
     var answered = session.answers[q.id];
     var locked = !sim && answered && answered.checked;
+    var look = UNIT_LOOK[q.unit] || UNIT_LOOK.u1;
+    var pct = Math.round(((session.index + 1) / session.ids.length) * 100);
     view.innerHTML =
-      '<div class="quiz-bar">' +
-        '<button class="ghost" id="back" type="button">الرئيسية</button>' +
+      '<div class="qhead" style="--unit:' + look.color + '">' +
+        '<button class="back" id="back" type="button" aria-label="الرئيسية">→</button>' +
+        '<div class="progress"><i style="transform:scaleX(' + (pct / 100) + ')"></i></div>' +
         '<span class="count">' + ltr(session.index + 1) + " من " + ltr(session.ids.length) + "</span>" +
+        '<button class="speak" id="speak" type="button" aria-label="استمع">▶</button>' +
       "</div>" +
       (q.passage ? passageHtml(q, locked) : "") +
-      '<article class="qcard" id="qcard"></article>' +
+      '<article class="qcard enter" id="qcard"></article>' +
+      '<div class="quiz-end-space" aria-hidden="true"></div>' +
       '<div class="navrow">' +
         '<button class="ghost" id="prev" type="button">السابق</button>' +
         '<button class="primary" id="next" type="button">' + (session.index === session.ids.length - 1 ? "النتيجة" : "التالي") + "</button>" +
@@ -243,7 +278,7 @@
     if (locked && q.highlight) {
       html = html.replace(esc(q.highlight), '<mark>' + esc(q.highlight) + "</mark>");
     }
-    return '<section class="passage-wrap"><button class="ghost" id="passage-toggle" type="button">إخفاء النص</button><div class="passage" id="passage" dir="ltr">' + html + "</div></section>";
+    return '<section class="passage-wrap"><button class="ghost passage-toggle" id="passage-toggle" type="button">إخفاء النص</button><div class="passage" id="passage" dir="ltr">' + html + "</div></section>";
   }
 
   function fillCard(q, answered, locked, sim) {
@@ -251,7 +286,7 @@
     var extra = q.extra ? '<p class="extra-label">أسئلة تدريبية إضافية</p>' : "";
     card.innerHTML =
       extra +
-      '<div class="meta"><span>' + esc(unitName(q.unit)) + "</span><button class=\"speak\" id=\"speak\" type=\"button\" aria-label=\"استمع\">▶</button></div>" +
+      '<div class="meta"><span>' + esc(unitName(q.unit)) + " · " + esc((UNIT_LOOK[q.unit] || {}).ar || "") + "</span></div>" +
       '<p class="prompt" dir="ltr">' + esc(q.prompt) + "</p>" +
       '<div id="body"></div>' +
       '<div id="feedback"></div>';
@@ -272,18 +307,24 @@
       btn.className = "choice";
       btn.innerHTML = '<span dir="ltr">' + esc(q.options[original]) + "</span>";
       if (locked) {
-        if (original === q.answer) btn.classList.add("is-right");
-        else if (answered && Number(answered.value) === original) btn.classList.add("is-wrong");
+        if (original === q.answer) {
+          btn.classList.add("is-right");
+          btn.insertAdjacentHTML("beforeend", '<span class="mark-result">✓</span>');
+        } else if (answered && Number(answered.value) === original) {
+          btn.classList.add("is-wrong");
+          btn.insertAdjacentHTML("beforeend", '<span class="mark-result">✕</span>');
+        }
       } else if (answered && Number(answered.value) === original) btn.classList.add("is-picked");
-      btn.addEventListener("click", function () {
+      btn.addEventListener("click", function (event) {
         if (locked) return;
+        ripple(btn, event);
         if (sim) {
           state.session.answers[q.id] = { value: String(original), checked: false };
           save();
           renderSim();
           return;
         }
-        commit(q, { value: String(original) });
+        window.setTimeout(function () { commit(q, { value: String(original) }); }, 160);
       });
       body.appendChild(btn);
     });
@@ -337,6 +378,7 @@
       btn.addEventListener("click", function () {
         chosen.push(word);
         used.push(i);
+        btn.classList.add("fly");
         state.session.answers[q.id] = { parts: chosen, used: used, value: chosen.join(" "), checked: false };
         save();
         if (!sim && chosen.length === q.words.length) commit(q, { parts: chosen, used: used, value: chosen.join(" ") });
@@ -391,6 +433,7 @@
       btn.dir = "ltr";
       btn.textContent = meaning;
       btn.disabled = locked;
+      if (Object.keys(map).some(function (key) { return map[key] === meaning; })) btn.classList.add("is-paired");
       btn.addEventListener("click", function () {
         if (!pick) return;
         map[pick] = meaning;
@@ -465,22 +508,60 @@
     save();
     haptic(ok);
     render();
+    if (ok) burst(document.querySelector(".choice.is-right, .big.is-right, .qcard"));
+  }
+
+  function rich(text) {
+    return esc(text).replace(/[A-Za-z][A-Za-z0-9'’+\-]*(?:\s+[A-Za-z][A-Za-z0-9'’+\-]*)*/g, function (chunk) {
+      return '<bdi class="en-chip" dir="ltr">' + chunk + "</bdi>";
+    });
   }
 
   function showFeedback(q, ok) {
     var box = document.getElementById("feedback");
     var pack = q.explain;
-    var html = '<div class="feedback ' + (ok ? "ok" : "bad") + '"><strong>' + (ok ? "إجابة صحيحة" : "الإجابة الصحيحة:") + "</strong>";
-    if (!ok) html += ' <bdi dir="ltr">' + esc(correctText(q)) + "</bdi>";
-    html += "<h3>القاعدة</h3><p>" + esc(pack.rule) + "</p>";
-    html += "<h3>ليش صحيحة</h3><p>" + esc(pack.why) + "</p>";
+    var html = '<div class="feedback ' + (ok ? "ok" : "bad") + '">';
+    html += '<article class="ex-card"><h3>' + (ok ? "إجابة صحيحة" : "الإجابة الصحيحة") + "</h3><p>" + (ok ? "أحسنت." : '<bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi>") + "</p></article>";
+    html += '<article class="ex-card"><h3>القاعدة</h3><p>' + rich(pack.rule) + "</p></article>";
+    html += '<article class="ex-card"><h3>ليش صحيحة</h3><p>' + rich(pack.why) + "</p></article>";
     if (pack.wrong && pack.wrong.length) {
-      html += "<h3>ليش الباقي غلط</h3>";
-      pack.wrong.forEach(function (line) { html += "<p>" + esc(line) + "</p>"; });
+      html += '<article class="ex-card"><h3>ليش الباقي غلط</h3>';
+      pack.wrong.forEach(function (line) { html += "<p>" + rich(line) + "</p>"; });
+      html += "</article>";
     }
-    if (pack.ar) html += "<p>المعنى: " + esc(pack.ar) + "</p>";
-    html += '<p class="tip">انتبه: ' + esc(pack.tip) + "</p></div>";
+    if (pack.ar) html += '<article class="ex-card"><h3>المعنى</h3><p>' + esc(pack.ar) + "</p></article>";
+    html += '<article class="ex-card tip"><h3>انتبه</h3><p>' + rich(pack.tip) + "</p></article></div>";
     box.innerHTML = html;
+  }
+
+  function ripple(btn, event) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var dot = document.createElement("span");
+    dot.className = "ripple";
+    var rect = btn.getBoundingClientRect();
+    dot.style.left = (event.clientX - rect.left) + "px";
+    dot.style.top = (event.clientY - rect.top) + "px";
+    btn.appendChild(dot);
+  }
+
+  function burst(origin) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var rect = origin ? origin.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+    var layer = document.createElement("div");
+    layer.className = "confetti";
+    for (var i = 0; i < 12; i++) {
+      var bit = document.createElement("i");
+      var angle = (Math.PI * 2 * i) / 12 + 0.3;
+      var dist = 36 + (i % 4) * 16;
+      bit.style.left = (rect.left + rect.width / 2) + "px";
+      bit.style.top = (rect.top + rect.height / 2) + "px";
+      bit.style.background = i % 3 === 0 ? "#3ee0f0" : i % 3 === 1 ? "#7c5cff" : "#ffc45c";
+      bit.style.setProperty("--dx", Math.round(Math.cos(angle) * dist) + "px");
+      bit.style.setProperty("--dy", Math.round(Math.sin(angle) * dist - 18) + "px");
+      layer.appendChild(bit);
+    }
+    document.body.appendChild(layer);
+    window.setTimeout(function () { layer.remove(); }, 640);
   }
 
   function finishPractice() {
@@ -497,11 +578,17 @@
       var prev = state.pageBest[session.page];
       if (!prev || score > prev.score) state.pageBest[session.page] = { score: score, total: rows.length };
     }
+    if (session.mode === "practice" && session.unit) {
+      if (!state.unitBest) state.unitBest = {};
+      var prevUnit = state.unitBest[session.unit];
+      if (!prevUnit || score > prevUnit.score) state.unitBest[session.unit] = { score: score, total: rows.length };
+    }
     save();
     showPracticeResults();
   }
 
   function showPracticeResults() {
+    document.body.classList.remove("in-quiz");
     var result = state.session.result;
     view.innerHTML =
       '<section class="hero results">' +
@@ -517,6 +604,7 @@
 
   function simSetup() {
     stopSim();
+    document.body.classList.remove("in-quiz");
     view.innerHTML =
       '<section class="hero">' +
         '<button class="ghost" id="back" type="button">الرئيسية</button>' +
@@ -590,6 +678,7 @@
     var session = state.session;
     if (session.finished) return showSimResults();
     if (remain() <= 0) return finishSim(true);
+    document.body.classList.add("in-quiz");
     var q = current();
     var answered = session.answers[q.id];
     view.innerHTML =
@@ -604,6 +693,7 @@
       (q.passage ? passageHtml(q, false) : "") +
       '<article class="qcard" id="qcard"></article>' +
       '<div class="grid" id="grid"></div>' +
+      '<div class="quiz-end-space" aria-hidden="true"></div>' +
       '<button class="primary submit" id="submit" type="button">تسليم الاختبار</button>' +
       '<div class="navrow">' +
         '<button class="ghost" id="prev" type="button">السابق</button>' +
@@ -713,6 +803,7 @@
 
   function showSimResults() {
     stopSim();
+    document.body.classList.remove("in-quiz");
     var result = state.lastSim;
     if (!result) return home();
     var gradeLabel = result.percent >= 90 ? "ممتاز" : result.percent >= 80 ? "جيد جداً" : result.percent >= 70 ? "جيد" : result.percent >= 60 ? "مقبول" : "يحتاج مراجعة";
