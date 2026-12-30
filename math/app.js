@@ -614,6 +614,7 @@
     var digits = "٠١٢٣٤٥٦٧٨٩";
     var id = Number(String(raw || "").replace(/[٠-٩]/g, function (d) { return String(digits.indexOf(d)); }));
     if (!id || id < 1 || id > 56) return;
+    cancelAdvance();
     if (!state.session || state.session.finished || state.session.ids.indexOf(id) === -1) begin("practice");
     state.session.index = state.session.ids.indexOf(id);
     resetHelp(state.session);
