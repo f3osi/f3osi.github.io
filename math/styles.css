@@ -321,30 +321,39 @@ html[data-theme="light"] .hero h1 {
 .sim-rules li { margin-top: 6px; }
 .sim-top {
   position: sticky;
-  top: calc(8px + env(safe-area-inset-top));
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  top: 0;
+  z-index: 6;
+  display: grid;
   gap: 8px;
-  margin-bottom: 12px;
-  padding: 8px;
-  border-radius: var(--radius);
+  margin: 0 0 14px;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 10px;
+  border-radius: 0 0 var(--radius) var(--radius);
   border: 1px solid var(--line);
-  background: var(--card);
-  backdrop-filter: blur(16px);
+  background: var(--card-solid);
 }
+.sim-top-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.sim-top .count { justify-self: end; white-space: nowrap; }
+.sim-top .ghost { min-height: 42px; padding: 0 12px; }
+.sim-flag { width: 100%; }
+.sim-flag.is-on { border-color: #ff7ab8; color: #ff7ab8; }
 .sim-timer {
-  min-width: 96px;
+  justify-self: center;
+  min-width: 92px;
   text-align: center;
   font-size: 24px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  padding: 8px 12px;
-  border-radius: var(--radius);
+  padding: 6px 12px;
+  border-radius: 14px;
   border: 1px solid var(--line);
-  background: var(--card-solid);
+  background: var(--bg);
   unicode-bidi: isolate;
+  direction: ltr;
 }
 .sim-timer.is-warn { color: #fbbf24; border-color: #f59e0b; }
 .sim-timer.is-late { color: #fb7185; border-color: #ef4444; }
@@ -355,7 +364,8 @@ html[data-theme="light"] .sim-timer.is-late { color: #be123c; }
   background: rgba(62, 224, 240, 0.14);
   box-shadow: 0 0 0 2px rgba(62, 224, 240, 0.35);
 }
-.sim-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.sim-actions { margin: 12px 0; }
+.sim-actions .primary { width: 100%; }
 .sim-legend { margin: 8px 0 0; color: var(--muted); font-size: var(--text-cap); }
 .navgrid button.is-done { background: rgba(139, 116, 255, 0.35); }
 .sim-confirm {
@@ -398,17 +408,50 @@ html[data-theme="light"] .sim-timer.is-late { color: #be123c; }
 .review-card.is-right .your-answer { color: var(--good); }
 .review-card .right-answer { color: var(--good); }
 .review-card .ghost { margin-top: 8px; }
-.sim-results { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+.sim-results { padding-bottom: 28px; }
 .sim-results .score { margin: 8px 0 4px; }
-.sim-grade { font-size: 22px; font-weight: 800; margin: 0 0 8px; }
+.sim-scoreline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+.sim-percent {
+  display: block;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.sim-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(139, 116, 255, 0.18);
+  color: var(--ink);
+  font-weight: 800;
+}
 .sim-used { color: var(--muted); }
 .sim-review-title { margin: 22px 0 0; font-size: 22px; }
-.sim-results .navrow {
+.sim-results-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 18px;
 }
-.sim-results .navrow #sim-results-home { grid-column: 1 / -1; }
+.sim-results-actions .ghost,
+.sim-results-actions .primary { min-height: 48px; }
+.sim-results-actions #sim-results-home { grid-column: 1 / -1; }
 .sim-session-pad { height: 12px; }
+body.sim-on .top { display: none; }
+body.sim-on .app { padding-top: 0; }
+body.sim-on .choices { gap: 8px; }
+body.sim-on .choice { min-height: 56px; padding: 10px 14px; }
+body.sim-on .qcard { padding-bottom: 12px; margin-bottom: calc(108px + env(safe-area-inset-bottom)); }
 
 @media (min-width: 721px) {
   .sim-lengths { grid-template-columns: 1fr 1fr; }
@@ -1069,12 +1112,14 @@ html[data-theme="light"] .answer-box input.is-wrong { background: #fee2e2; color
   .prompt { font-size: var(--text-q); }
   .choice { font-size: var(--text-opt); }
   body { padding-bottom: 88px; }
-  body.sim-on { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  body.sim-on { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
   .results { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
-  #sim-grid { margin-bottom: calc(108px + env(safe-area-inset-bottom)); }
-  .sim-results { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
-  .sim-results .navrow {
-    grid-template-columns: 1fr 1fr;
+  #sim-grid { margin-bottom: 12px; }
+  body.sim-on .sim-actions { margin-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .sim-results { padding-bottom: 28px; }
+  body.sim-on .navrow {
+    background: var(--card-solid);
+    backdrop-filter: none;
   }
 }
 
