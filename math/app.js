@@ -142,6 +142,7 @@
     var paths = {
       practice: '<path d="M5 19V5h9l5 5v9H5z"/><path d="M14 5v5h5"/>',
       exam: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M9 3h6"/>',
+      sim: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
       check: '<path d="M5 12l4 4 10-10"/>'
     };
     return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths[name] + "</svg>";
@@ -152,12 +153,14 @@
   }
 
   function startScreen() {
+    document.body.classList.remove("sim-on");
     var selected = state.filter || "all";
     view.innerHTML =
       '<section class="hero">' +
         '<p class="kicker">ورقة المراجعة</p>' +
         "<h1>جاهز للمراجعة</h1>" +
         "<p>٥٦ سؤالًا من ورقة ممدوح، مرتبة حسب الموضوع. التدريب يصحح فورًا، والاختبار يعطيك النتيجة في النهاية.</p>" +
+        '<button class="sim-entry" id="open-sim" type="button"><span class="ico">' + icon("sim") + '</span><strong>محاكاة الاختبار</strong><span>اختيار من متعدد وصح أو خطأ فقط، بوقت محدد، والتصحيح بعد التسليم.</span></button>' +
         '<div class="topics" id="topics"></div>' +
         '<div class="modes">' +
           '<button class="mode practice" id="start-practice" type="button"><span class="ico">' + icon("practice") + '</span><strong>تدريب</strong><span>تصحيح فوري، تلميح، وحل خطوة بخطوة.</span></button>' +
@@ -190,7 +193,7 @@
       var cont = document.createElement("button");
       cont.className = "primary";
       cont.type = "button";
-      cont.textContent = "متابعة آخر جلسة";
+      cont.textContent = state.session.mode === "sim" ? "متابعة المحاكاة" : "متابعة آخر جلسة";
       cont.addEventListener("click", function () { renderSession(); });
       document.getElementById("continue-row").appendChild(cont);
     }
@@ -207,12 +210,14 @@
       event.preventDefault();
       jumpTo(document.getElementById("home-jump-num").value);
     });
+    document.getElementById("open-sim").addEventListener("click", simSetup);
     document.getElementById("open-pages").addEventListener("click", pagesScreen);
     document.getElementById("start-practice").addEventListener("click", function () { begin("practice"); });
     document.getElementById("start-exam").addEventListener("click", function () { begin("exam"); });
     document.getElementById("reset").addEventListener("click", function () {
       state.session = null;
       state.last = null;
+      state.simLast = null;
       state.pageBest = {};
       save();
       startScreen();
@@ -300,6 +305,7 @@
   function renderSession() {
     var session = state.session;
     if (!session) return startScreen();
+    if (session.mode === "sim") return renderSim();
     if (session.finished) return showResults(state.last);
     var q = current();
     var total = session.ids.length;
@@ -893,8 +899,517 @@
     applyTheme();
   });
 
+  var simTick = 0;
+
+  function pageOf(id) {
+    if (id <= 12) return 1;
+    if (id <= 22) return 2;
+    if (id <= 31) return 3;
+    if (id <= 42) return 4;
+    if (id <= 49) return 5;
+    return 6;
+  }
+
+  function formatSimTime(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function num(value) {
+    return '<bdi dir="ltr">' + value + "</bdi>";
+  }
+
+  function shuffle(list) {
+    var copy = list.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function pickByTopic(list, count) {
+    var groups = {};
+    shuffle(list).forEach(function (q) {
+      if (!groups[q.topic]) groups[q.topic] = [];
+      groups[q.topic].push(q);
+    });
+    var topicIds = shuffle(Object.keys(groups));
+    var picked = [];
+    while (picked.length < count) {
+      var added = false;
+      topicIds.forEach(function (topic) {
+        if (picked.length < count && groups[topic].length) {
+          picked.push(groups[topic].pop());
+          added = true;
+        }
+      });
+      if (!added) break;
+    }
+    return picked;
+  }
+
+  function objectivePool() {
+    return questions.filter(function (q) { return q.kind === "mcq" || q.kind === "tf"; });
+  }
+
+  function simLength(requested) {
+    return Math.min(requested, objectivePool().length);
+  }
+
+  function buildSim(requested) {
+    var pool = objectivePool();
+    var count = Math.min(requested, pool.length);
+    var used = [];
+    var picked = [];
+    function take(list, n) {
+      var room = Math.min(n, count - picked.length);
+      if (room <= 0) return;
+      pickByTopic(list.filter(function (q) { return used.indexOf(q.id) === -1; }), room).forEach(function (q) {
+        used.push(q.id);
+        picked.push(q);
+      });
+    }
+    var pages = [];
+    pool.forEach(function (q) {
+      var page = pageOf(q.id);
+      if (pages.indexOf(page) === -1) pages.push(page);
+    });
+    shuffle(pages).forEach(function (page) {
+      take(pool.filter(function (q) { return pageOf(q.id) === page; }), 1);
+    });
+    shuffle(topics.slice()).forEach(function (topic) {
+      if (picked.some(function (q) { return q.topic === topic.id; })) return;
+      take(pool.filter(function (q) { return q.topic === topic.id; }), 1);
+    });
+    var tfTarget = Math.min(
+      pool.filter(function (q) { return q.kind === "tf"; }).length,
+      count <= 15 ? Math.min(5, count) : Math.round(count / 3)
+    );
+    var haveTf = picked.filter(function (q) { return q.kind === "tf"; }).length;
+    var haveMcq = picked.filter(function (q) { return q.kind === "mcq"; }).length;
+    if (haveTf < tfTarget) take(pool.filter(function (q) { return q.kind === "tf"; }), tfTarget - haveTf);
+    if (haveMcq < count - tfTarget) take(pool.filter(function (q) { return q.kind === "mcq"; }), count - tfTarget - haveMcq);
+    take(pool, count - picked.length);
+    return shuffle(picked);
+  }
+
+  function simSetup() {
+    document.body.classList.remove("sim-on");
+    stopSimTick();
+    var resume = state.session && state.session.mode === "sim" && !state.session.finished;
+    view.innerHTML =
+      '<section class="hero sim-setup">' +
+        '<button class="ghost" id="sim-home" type="button">الرئيسية</button>' +
+        '<p class="kicker">وضع الاختبار</p>' +
+        "<h1>محاكاة الاختبار</h1>" +
+        "<p>اختر مدة الاختبار. الأسئلة اختيار من متعدد وصح أو خطأ فقط، وتتوزع على الموضوعات، وترتيب الاختيارات يتغير في كل محاولة.</p>" +
+        (resume ? '<button class="primary sim-resume" id="sim-resume" type="button">متابعة المحاكاة الجارية</button>' : "") +
+        '<div class="sim-lengths">' +
+          '<button class="sim-length" id="sim-short" type="button"><strong>قصير</strong><span>' + num(simLength(15)) + " سؤال · " + num(20) + " دقيقة</span></button>" +
+          '<button class="sim-length" id="sim-full" type="button"><strong>كامل</strong><span>' + num(simLength(30)) + " سؤال · " + num(45) + " دقيقة</span></button>" +
+        "</div>" +
+        '<ul class="sim-rules">' +
+          "<li>الأسئلة اختيار من متعدد وصح أو خطأ فقط.</li>" +
+          "<li>لا يظهر التصحيح أثناء الاختبار.</li>" +
+          "<li>يمكنك التعليم للمراجعة والتنقل بين الأسئلة بحرية.</li>" +
+          "<li>يُسلَّم الاختبار تلقائيًا عند انتهاء الوقت.</li>" +
+        "</ul>" +
+      "</section>";
+    document.getElementById("sim-home").addEventListener("click", startScreen);
+    if (resume) document.getElementById("sim-resume").addEventListener("click", renderSim);
+    document.getElementById("sim-short").addEventListener("click", function () { beginSim(simLength(15), 20); });
+    document.getElementById("sim-full").addEventListener("click", function () { beginSim(simLength(30), 45); });
+  }
+
+  function beginSim(count, minutes) {
+    var picked = buildSim(count);
+    var orders = {};
+    picked.forEach(function (q) {
+      if (q.kind === "mcq") orders[q.id] = shuffle([0, 1, 2, 3]);
+    });
+    state.session = {
+      mode: "sim",
+      ids: picked.map(function (q) { return q.id; }),
+      index: 0,
+      answers: {},
+      flags: {},
+      orders: orders,
+      started: Date.now(),
+      endsAt: Date.now() + minutes * 60 * 1000,
+      duration: minutes * 60,
+      finished: false
+    };
+    save();
+    renderSim();
+  }
+
+  function simRemain() {
+    if (!state.session || !state.session.endsAt) return 0;
+    return Math.max(0, Math.ceil((state.session.endsAt - Date.now()) / 1000));
+  }
+
+  function stopSimTick() {
+    if (simTick) window.clearInterval(simTick);
+    simTick = 0;
+  }
+
+  function paintSimTimer() {
+    var el = document.getElementById("sim-timer");
+    if (!state.session || state.session.mode !== "sim" || state.session.finished) return;
+    var remain = simRemain();
+    if (el) {
+      el.innerHTML = num(formatSimTime(remain));
+      el.classList.toggle("is-warn", remain <= 300 && remain > 60);
+      el.classList.toggle("is-late", remain <= 60);
+    }
+    if (remain <= 0) finishSim(true);
+  }
+
+  function renderSim() {
+    var session = state.session;
+    if (!session || session.mode !== "sim") return startScreen();
+    if (session.finished) return showSimResults(state.simLast);
+    if (simRemain() <= 0) return finishSim(true);
+    document.body.classList.add("sim-on");
+    var q = current();
+    var answered = session.answers[q.id];
+    view.innerHTML =
+      '<div class="sim-top">' +
+        '<button class="ghost" id="sim-exit" type="button">الرئيسية</button>' +
+        '<div class="sim-timer" id="sim-timer" aria-live="polite"></div>' +
+        '<span class="count">' + num(session.index + 1) + " من " + num(session.ids.length) + "</span>" +
+      "</div>" +
+      '<article class="qcard" id="qcard"></article>' +
+      '<div class="sim-actions">' +
+        '<button class="ghost" id="sim-flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button>" +
+        '<button class="primary" id="sim-submit" type="button">تسليم الاختبار</button>' +
+      "</div>" +
+      '<p class="sim-legend">الشبكة: المجاب بلون، والمعلّم بإطار وردي.</p>' +
+      '<div class="navgrid" id="sim-grid"></div>' +
+      '<div class="sim-session-pad" aria-hidden="true"></div>' +
+      '<div class="navrow">' +
+        '<button class="ghost" id="prev" type="button">السابق</button>' +
+        '<button class="primary" id="next" type="button">' + (session.index === session.ids.length - 1 ? "مراجعة التسليم" : "التالي") + "</button>" +
+      "</div>";
+    paintSimQuestion(q, answered);
+    paintSimGrid();
+    paintSimTimer();
+    stopSimTick();
+    simTick = window.setInterval(paintSimTimer, 1000);
+    document.getElementById("sim-exit").addEventListener("click", function () {
+      saveSimDraft();
+      stopSimTick();
+      startScreen();
+    });
+    document.getElementById("sim-flag").addEventListener("click", function () {
+      saveSimDraft();
+      session.flags[q.id] = !session.flags[q.id];
+      save();
+      renderSim();
+    });
+    document.getElementById("sim-submit").addEventListener("click", confirmSimSubmit);
+    document.getElementById("prev").addEventListener("click", function () {
+      saveSimDraft();
+      if (session.index > 0) { session.index -= 1; save(); renderSim(); }
+    });
+    document.getElementById("next").addEventListener("click", function () {
+      saveSimDraft();
+      if (session.index < session.ids.length - 1) { session.index += 1; save(); renderSim(); }
+      else confirmSimSubmit();
+    });
+  }
+
+  function paintSimGrid() {
+    var session = state.session;
+    var grid = document.getElementById("sim-grid");
+    session.ids.forEach(function (id, i) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerHTML = num(i + 1);
+      btn.setAttribute("aria-label", "سؤال " + (i + 1));
+      if (i === session.index) btn.classList.add("is-now");
+      if (simAnswered(id)) btn.classList.add("is-done");
+      if (session.flags[id]) btn.classList.add("is-flag");
+      btn.addEventListener("click", function () {
+        saveSimDraft();
+        session.index = i;
+        save();
+        renderSim();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function simAnswered(id) {
+    var ans = state.session.answers[id];
+    if (!ans) return false;
+    var value = String(ans.value || "").trim();
+    if (!value) return false;
+    if (id === 50) {
+      var parts = value.split(",");
+      return parts.length === 4 && parts.every(function (part) { return part.trim(); });
+    }
+    return true;
+  }
+
+  function paintSimQuestion(q, answered) {
+    var card = document.getElementById("qcard");
+    card.innerHTML =
+      '<div class="meta"><span class="pill" style="background:' + (TOPIC_COLOR[q.topic] || "#7c5cff") + '">' + topicName(q.topic) + '</span><span class="kind">' + kindLabel(q.kind) + "</span></div>" +
+      '<p class="prompt">' + math(q.prompt) + "</p>" +
+      '<div id="body"></div>';
+    var body = document.getElementById("body");
+    if (q.kind === "mcq" || q.kind === "tf") {
+      var choices = document.createElement("div");
+      choices.className = "choices";
+      var order = q.kind === "mcq" ? state.session.orders[q.id] : [0, 1];
+      var options = q.kind === "tf" ? ["صح", "خطأ"] : q.options;
+      order.forEach(function (original, shown) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice" + (answered && answered.value === String(original) ? " is-picked" : "");
+        btn.innerHTML = '<span class="mark">' + (q.kind === "tf" ? (original === 0 ? "✓" : "×") : LETTERS[shown]) + "</span><span>" + math(options[original]) + "</span>";
+        btn.addEventListener("click", function () {
+          state.session.answers[q.id] = { value: String(original), checked: false };
+          save();
+          renderSim();
+        });
+        choices.appendChild(btn);
+      });
+      body.appendChild(choices);
+    } else {
+      body.innerHTML = writtenMarkup(q);
+      var saveBtn = document.getElementById("check-written");
+      saveBtn.textContent = "حفظ الإجابة";
+      if (q.id === 50 && answered && answered.value) {
+        answered.value.split(",").forEach(function (part, i) {
+          var cell = document.getElementById("m" + i);
+          if (cell) cell.value = part;
+        });
+      } else if (answered && document.getElementById("written")) {
+        document.getElementById("written").value = answered.value || "";
+      }
+      if (q.kind === "self") body.insertAdjacentHTML("afterbegin", graphSvg() + valueTable());
+      var written = document.getElementById("written");
+      if (written) {
+        bindKeypad(written);
+        written.addEventListener("input", saveSimDraft);
+        var pad = document.getElementById("keypad");
+        if (pad) pad.addEventListener("click", function () { window.setTimeout(saveSimDraft, 0); });
+      }
+      if (q.id === 50) {
+        body.querySelectorAll(".matrix-grid input").forEach(function (cell) {
+          cell.addEventListener("input", saveSimDraft);
+        });
+      }
+      saveBtn.addEventListener("click", function () {
+        saveSimDraft();
+        renderSim();
+      });
+    }
+  }
+
+  function saveSimDraft() {
+    var session = state.session;
+    if (!session || session.mode !== "sim" || session.finished) return;
+    var q = current();
+    if (!q || q.kind === "mcq" || q.kind === "tf") return;
+    if (q.id === 50 && document.getElementById("m0")) {
+      session.answers[q.id] = { value: readWritten(q), checked: false };
+    } else if (document.getElementById("written")) {
+      session.answers[q.id] = { value: document.getElementById("written").value, checked: false };
+    }
+    save();
+  }
+
+  function confirmSimSubmit() {
+    saveSimDraft();
+    var session = state.session;
+    var unanswered = session.ids.filter(function (id) { return !simAnswered(id); }).length;
+    var flagged = session.ids.filter(function (id) { return session.flags[id]; }).length;
+    var existing = document.querySelector(".sim-confirm");
+    if (existing) existing.remove();
+    var box = document.createElement("div");
+    box.className = "sim-confirm";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    var warn = "";
+    if (unanswered) warn += "<p>تنبيه: ما زال هناك أسئلة غير مجابة.</p>";
+    if (flagged) warn += "<p>تنبيه: هناك أسئلة معلّمة للمراجعة.</p>";
+    box.innerHTML =
+      '<div class="sim-confirm-card">' +
+        "<h2>تسليم الاختبار؟</h2>" +
+        warn +
+        "<p>الأسئلة غير المجابة: " + num(unanswered) + "</p>" +
+        "<p>الأسئلة المعلّمة للمراجعة: " + num(flagged) + "</p>" +
+        '<div class="navrow sim-confirm-actions"><button class="primary" id="sim-confirm-yes" type="button">تسليم</button><button class="ghost" id="sim-confirm-no" type="button">رجوع للمراجعة</button></div>' +
+      "</div>";
+    document.body.appendChild(box);
+    document.getElementById("sim-confirm-no").addEventListener("click", function () { box.remove(); });
+    document.getElementById("sim-confirm-yes").addEventListener("click", function () {
+      box.remove();
+      finishSim(false);
+    });
+  }
+
+  function gradeSimAnswer(q, ans) {
+    if (!ans || !String(ans.value || "").trim()) return false;
+    if (q.id === 50 && !simAnswered(q.id)) return false;
+    if (q.kind === "mcq") return Number(ans.value) === q.answer;
+    if (q.kind === "tf") return Number(ans.value) === (q.answer === 1 ? 0 : 1);
+    return fillCorrect(q, ans.value);
+  }
+
+  function finishSim(timedOut) {
+    var session = state.session;
+    if (!session || session.mode !== "sim" || session.finished) return;
+    var modal = document.querySelector(".sim-confirm");
+    if (modal) modal.remove();
+    saveSimDraft();
+    stopSimTick();
+    var rows = session.ids.map(function (id) {
+      var q = questions.find(function (item) { return item.id === id; });
+      var ans = session.answers[id];
+      return {
+        id: id,
+        topic: q.topic,
+        correct: gradeSimAnswer(q, ans),
+        value: ans ? ans.value : "",
+        order: session.orders[id] || null
+      };
+    });
+    var score = rows.filter(function (row) { return row.correct; }).length;
+    var byTopic = {};
+    rows.forEach(function (row) {
+      if (!byTopic[row.topic]) byTopic[row.topic] = { ok: 0, total: 0 };
+      byTopic[row.topic].total += 1;
+      if (row.correct) byTopic[row.topic].ok += 1;
+    });
+    var used = Math.min(session.duration, Math.max(0, Math.round((Date.now() - session.started) / 1000)));
+    state.simLast = {
+      score: score,
+      total: rows.length,
+      percent: Math.round((score / rows.length) * 100),
+      grade: gradeLabel(score / rows.length),
+      used: used,
+      timedOut: Boolean(timedOut),
+      rows: rows,
+      byTopic: byTopic,
+      mistakes: rows.filter(function (row) { return !row.correct; }).map(function (row) { return row.id; })
+    };
+    session.finished = true;
+    save();
+    showSimResults(state.simLast);
+  }
+
+  function gradeLabel(ratio) {
+    if (ratio >= 0.9) return "ممتاز";
+    if (ratio >= 0.8) return "جيد جداً";
+    if (ratio >= 0.7) return "جيد";
+    if (ratio >= 0.6) return "مقبول";
+    return "يحتاج مراجعة";
+  }
+
+  function answerLabel(q, value, order) {
+    if (value === "" || value == null) return "بدون إجابة";
+    if (q.kind === "tf") return Number(value) === 0 ? "صح" : "خطأ";
+    if (q.kind === "mcq") {
+      var shown = order ? order.indexOf(Number(value)) : Number(value);
+      if (shown < 0) shown = Number(value);
+      return LETTERS[shown] + " · " + q.options[Number(value)];
+    }
+    return value;
+  }
+
+  function showSimResults(result) {
+    stopSimTick();
+    document.body.classList.remove("sim-on");
+    if (!result) return startScreen();
+    view.innerHTML =
+      '<section class="results sim-results">' +
+        "<h1>نتيجة المحاكاة</h1>" +
+        '<p class="score">' + num(result.score) + " من " + num(result.total) + "</p>" +
+        '<p class="sim-grade">' + num(result.percent) + "٪ · " + result.grade + "</p>" +
+        '<p class="sim-used">الوقت المستخدم: ' + num(formatSimTime(result.used)) + (result.timedOut ? " · انتهى الوقت" : "") + "</p>" +
+        '<div class="bars" id="bars"></div>' +
+        '<h2 class="sim-review-title">مراجعة الأسئلة</h2>' +
+        '<div class="sim-review" id="sim-review"></div>' +
+        '<div class="navrow">' +
+          (result.mistakes.length ? '<button class="primary" id="sim-retry" type="button">أعد أخطائي</button>' : "") +
+          '<button class="' + (result.mistakes.length ? "ghost" : "primary") + '" id="sim-again" type="button">محاكاة جديدة</button>' +
+          '<button class="ghost" id="sim-results-home" type="button">الرئيسية</button>' +
+        "</div>" +
+      "</section>";
+    var bars = document.getElementById("bars");
+    Object.keys(result.byTopic).forEach(function (id) {
+      var item = result.byTopic[id];
+      var row = document.createElement("div");
+      row.className = "bar";
+      row.innerHTML = "<span><b>" + topicName(id) + "</b><b>" + num(item.ok) + " من " + num(item.total) + "</b></span><i style='width:" + Math.round(item.ok / item.total * 100) + "%'></i>";
+      bars.appendChild(row);
+    });
+    var review = document.getElementById("sim-review");
+    result.rows.forEach(function (row, i) {
+      var q = questions.find(function (item) { return item.id === row.id; });
+      var card = document.createElement("article");
+      card.className = "review-card " + (row.correct ? "is-right" : "is-miss");
+      var correctValue = q.kind === "tf" ? String(q.answer === 1 ? 0 : 1) : (q.kind === "mcq" ? String(q.answer) : "");
+      var yours = q.kind === "mcq" || q.kind === "tf" ? math(answerLabel(q, row.value, row.order)) : math(row.value || "بدون إجابة");
+      var correctText = q.kind === "mcq" || q.kind === "tf" ? math(answerLabel(q, correctValue, row.order)) : math(q.display || "");
+      card.innerHTML =
+        "<h2>سؤال " + num(i + 1) + "</h2>" +
+        '<p class="prompt">' + math(q.prompt) + "</p>" +
+        '<p class="your-answer">إجابتك: ' + yours + "</p>" +
+        '<p class="right-answer">الصحيح: ' + correctText + "</p>" +
+        '<button class="ghost" type="button">عرض الحل</button>' +
+        '<div class="review-help" hidden></div>';
+      card.querySelector("button").addEventListener("click", function () {
+        var help = card.querySelector(".review-help");
+        var open = help.hidden;
+        help.hidden = !open;
+        this.textContent = open ? "إخفاء الحل" : "عرض الحل";
+        if (open) help.innerHTML = simSolutionHtml(q);
+      });
+      review.appendChild(card);
+    });
+    var retry = document.getElementById("sim-retry");
+    if (retry) retry.addEventListener("click", function () { begin("practice", result.mistakes); });
+    document.getElementById("sim-again").addEventListener("click", simSetup);
+    document.getElementById("sim-results-home").addEventListener("click", startScreen);
+  }
+
+  function simSolutionHtml(q) {
+    var pack = explainOf(q);
+    var html = '<div class="reveal explain">';
+    html += '<section class="ex-block"><h3><span>1</span> الفكرة</h3><p>' + math(pack.idea) + "</p></section>";
+    html += '<section class="ex-block rule"><h3><span>2</span> القانون</h3><div class="rule-box">' + math(pack.rule) + "</div></section>";
+    if (q.id === 51) html += '<section class="ex-block"><h3><span>3</span> الجدول والرسم</h3>' + valueTable() + graphSvg() + '<p class="domain-range">المجال: جميع الأعداد الحقيقية<br>المدى: ' + math("$y\\ge 0$") + "</p></section>";
+    html += '<section class="ex-block"><h3><span>' + (q.id === 51 ? "4" : "3") + '</span> الحل خطوة بخطوة</h3>' + pack.steps.map(function (step, i) {
+      return stepCard(step, i);
+    }).join("") + "</section>";
+    if (q.kind !== "mcq" && q.kind !== "tf") {
+      html += '<section class="ex-block final"><h3><span>✓</span> الإجابة النهائية</h3><div class="final-box">' + math(q.display || "") + "</div></section>";
+    }
+    if (pack.why && pack.why.length) {
+      html += '<section class="ex-block"><h3><span>4</span> ' + (q.kind === "tf" ? "ليش صح أو خطأ" : "ليش باقي الخيارات غلط") + "</h3>" + pack.why.map(function (line) {
+        return '<p class="why">' + math(line) + "</p>";
+      }).join("") + "</section>";
+    }
+    if (pack.trap) html += '<section class="ex-block trap"><h3><span>5</span> انتبه</h3><p>' + math(pack.trap) + "</p></section>";
+    html += "</div>";
+    return html;
+  }
+
   applyTheme();
-  startScreen();
+  window.addEventListener("pagehide", function () {
+    if (state.session && state.session.mode === "sim" && !state.session.finished) saveSimDraft();
+  });
+  if (state.session && state.session.mode === "sim" && !state.session.finished) renderSim();
+  else startScreen();
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then(function () {
