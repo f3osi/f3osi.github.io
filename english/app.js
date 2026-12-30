@@ -3,8 +3,14 @@
   var view = document.getElementById("view");
   var data = window.ENG;
   var questions = data.questions;
-  var state = load();
+    var state = load();
+  if (state.autoAdvance == null) state.autoAdvance = true;
   var simTick = 0;
+  var advanceTimer = 0;
+  var advanceTick = 0;
+  var pendingCommit = 0;
+  var pendingAnswer = null;
+  var advancePaused = false;
   var PAIR_COLORS = ["#e8894a", "#5ec8c0", "#f0d56a", "#8ea0ff", "#ff8fab", "#7dcea0", "#c9a0ff"];
 
   function load() {
@@ -12,7 +18,7 @@
       var raw = localStorage.getItem(STORE);
       if (raw) return JSON.parse(raw);
     } catch (err) {}
-    return { session: null, pageBest: {}, unitBest: {}, lastSim: null };
+    return { session: null, pageBest: {}, unitBest: {}, lastSim: null, autoAdvance: true };
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) {}
@@ -26,10 +32,32 @@
   function norm(text) {
     return String(text || "")
       .toLowerCase()
-      .replace(/[’‘`]/g, "'")
+      .replace(/[\u2018\u2019\u201B\u2032`´]/g, "'")
       .replace(/[^a-z0-9' ]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  }
+  function canon(text) {
+    var value = norm(text);
+    var swaps = [
+      ["didn't", "did not"], ["don't", "do not"], ["doesn't", "does not"],
+      ["isn't", "is not"], ["aren't", "are not"], ["wasn't", "was not"], ["weren't", "were not"],
+      ["haven't", "have not"], ["hasn't", "has not"], ["hadn't", "had not"],
+      ["won't", "will not"], ["can't", "can not"], ["cannot", "can not"],
+      ["couldn't", "could not"], ["shouldn't", "should not"], ["wouldn't", "would not"],
+      ["i'm", "i am"], ["it's", "it is"], ["he's", "he is"], ["she's", "she is"],
+      ["they're", "they are"], ["we're", "we are"], ["you're", "you are"],
+      ["i've", "i have"], ["they've", "they have"], ["we've", "we have"], ["you've", "you have"],
+      ["i'll", "i will"], ["they'll", "they will"], ["we'll", "we will"], ["you'll", "you will"],
+      ["that's", "that is"], ["there's", "there is"], ["what's", "what is"]
+    ];
+    swaps.forEach(function (pair) {
+      value = value.replace(new RegExp("\\b" + pair[0] + "\\b", "g"), pair[1]);
+    });
+    return value.replace(/\s+/g, " ").trim();
+  }
+  function autoOn() {
+    return state.autoAdvance !== false;
   }
   function matchesQuery(hay, needle) {
     var raw = String(needle || "").trim().toLowerCase();
@@ -162,22 +190,45 @@
       var got = norm(values[i]);
       if (!got) return false;
       if (q.kind === "forms" && i === 1 && q.acceptPp) {
-        return q.acceptPp.some(function (item) { return norm(item) === got; });
+        return q.acceptPp.some(function (item) { return canon(item) === canon(got); });
       }
       var accepts = q.accept && !Array.isArray(q.answer) ? q.accept : [want];
-      return accepts.some(function (item) { return norm(item) === got; });
+      return accepts.some(function (item) { return canon(item) === canon(got); });
     });
+  }
+  function choiceIndex(q, value) {
+    if (value == null || value === "") return -1;
+    var raw = String(value).trim();
+    if (/^\d+$/.test(raw) && q.options[Number(raw)] != null) return Number(raw);
+    var want = canon(raw);
+    for (var i = 0; i < q.options.length; i++) if (canon(q.options[i]) === want) return i;
+    return -1;
   }
   function grade(q, response) {
     if (!response) return false;
-    if (q.kind === "mcq" || q.kind === "odd") return Number(response.value) === q.answer;
-    if (q.kind === "pa" || q.kind === "cs") return response.value === q.answer;
-    if (q.kind === "order") return norm(response.value) === norm(q.answer);
+    if (q.kind === "mcq" || q.kind === "odd") return choiceIndex(q, response.value) === q.answer;
+    if (q.kind === "pa" || q.kind === "cs") return String(response.value || "").toUpperCase() === q.answer;
+    if (q.kind === "order") return canon(response.value || (response.parts || []).join(" ")) === canon(q.answer);
     if (q.kind === "match") {
-      return q.pairs.every(function (pair) { return response.map && response.map[pair[0]] === pair[1]; });
+      return q.pairs.every(function (pair) { return response.map && canon(response.map[pair[0]]) === canon(pair[1]); });
     }
     if (q.kind === "fill" || q.kind === "forms") return fillOk(q, response.values || []);
     return false;
+  }
+  function pickedText(q, ans) {
+    if (!ans) return "بدون إجابة";
+    if (q.kind === "mcq" || q.kind === "odd") {
+      var idx = choiceIndex(q, ans.value);
+      return idx >= 0 ? q.options[idx] : String(ans.value || "");
+    }
+    if (q.kind === "pa" || q.kind === "cs") return String(ans.value || "");
+    if (q.kind === "order") return ans.value || (ans.parts || []).join(" ");
+    if (q.kind === "match") {
+      if (!ans.map) return "بدون إجابة";
+      return q.pairs.map(function (pair) { return pair[0] + " = " + (ans.map[pair[0]] || "—"); }).join(" · ");
+    }
+    if (q.kind === "forms") return (ans.values || []).join(" → ");
+    return (ans.values || []).join(" / ");
   }
   function correctText(q) {
     if (q.kind === "mcq" || q.kind === "odd") return q.options[q.answer];
@@ -228,6 +279,7 @@
         "</div>" +
         '<button class="sim-cta" id="open-sim" type="button"><strong>محاكاة الاختبار</strong><span>أسئلة عشوائية من كل الوحدات، مؤقت، وشبكة أسئلة.</span></button>' +
         '<div class="home-links"><button id="jump-pages" type="button"><strong>اختبر الصفحات</strong><span>اختبار لكل صفحة من الورقة</span></button><button id="open-rules" type="button"><strong>القواعد</strong><span>قواعد ومفردات مع بحث</span></button></div>' +
+        '<button class="advance-toggle" id="advance-toggle" type="button" aria-pressed="' + (autoOn() ? "true" : "false") + '"><strong>الانتقال التلقائي</strong><span>' + (autoOn() ? "يعمل" : "متوقف") + "</span></button>" +
         '<div id="continue-row"></div>' +
         '<p class="section-label">الوحدات</p>' +
         '<div class="unit-grid" id="units"></div>' +
@@ -275,6 +327,11 @@
       cont.addEventListener("click", render);
       document.getElementById("continue-row").appendChild(cont);
     }
+    document.getElementById("advance-toggle").addEventListener("click", function () {
+      state.autoAdvance = !autoOn();
+      save();
+      home();
+    });
     document.getElementById("open-sim").addEventListener("click", simSetup);
     document.getElementById("open-rules").addEventListener("click", rulesScreen);
     document.getElementById("jump-pages").addEventListener("click", function () {
@@ -368,7 +425,111 @@
     return byId(session.ids[session.index]);
   }
 
+  function cancelAdvance() {
+    advancePaused = false;
+    if (advanceTimer) clearTimeout(advanceTimer);
+    if (advanceTick) clearInterval(advanceTick);
+    if (pendingCommit) clearTimeout(pendingCommit);
+    advanceTimer = 0;
+    advanceTick = 0;
+    pendingCommit = 0;
+    pendingAnswer = null;
+    var bar = document.getElementById("advance-bar");
+    if (bar) bar.remove();
+  }
+
+  function flushPending() {
+    if (!pendingAnswer || !state.session) return;
+    var item = pendingAnswer;
+    pendingAnswer = null;
+    if (pendingCommit) clearTimeout(pendingCommit);
+    pendingCommit = 0;
+    var q = byId(item.id);
+    if (!q) return;
+    var existing = state.session.answers[q.id];
+    if (existing && existing.checked) return;
+    var ok = grade(q, item.response);
+    item.response.checked = true;
+    item.response.correct = ok;
+    state.session.answers[q.id] = item.response;
+    save();
+  }
+
+  function goNext() {
+    var session = state.session;
+    if (!session || session.finished) return;
+    flushPending();
+    cancelAdvance();
+    if (session.mode === "sim") {
+      saveDraft();
+      if (session.index < session.ids.length - 1) { session.index += 1; save(); renderSim(); }
+      else confirmSubmit();
+      return;
+    }
+    settleCurrent();
+    if (session.index < session.ids.length - 1) { session.index += 1; save(); render(); }
+    else finishPractice();
+  }
+
+  function scheduleAdvance(ms) {
+    cancelAdvance();
+    if (!autoOn() || !state.session || state.session.finished) return;
+    var bar = document.createElement("div");
+    bar.id = "advance-bar";
+    bar.className = "advance-bar";
+    bar.innerHTML = "<i></i>";
+    document.body.appendChild(bar);
+    var started = Date.now();
+    advanceTick = setInterval(function () {
+      var left = Math.max(0, 1 - (Date.now() - started) / ms);
+      var fill = bar.querySelector("i");
+      if (fill) fill.style.transform = "scaleX(" + left + ")";
+    }, 40);
+    advanceTimer = setTimeout(function () {
+      advanceTimer = 0;
+      if (advancePaused) return;
+      goNext();
+    }, ms);
+  }
+
+  function pauseAdvance() {
+    if (!advanceTimer && !advancePaused) return;
+    advancePaused = true;
+    if (advanceTimer) clearTimeout(advanceTimer);
+    if (advanceTick) clearInterval(advanceTick);
+    advanceTimer = 0;
+    advanceTick = 0;
+    var bar = document.getElementById("advance-bar");
+    if (bar) bar.remove();
+    var pin = document.getElementById("pin-explain");
+    if (pin) pin.textContent = "مثبّت";
+  }
+
+  function settleCurrent() {
+    var session = state.session;
+    if (!session || session.mode === "sim") return;
+    var q = current();
+    if (!q) return;
+    var existing = session.answers[q.id];
+    if (existing && existing.checked) return;
+    if (q.kind !== "fill" && q.kind !== "forms") return;
+    var count = q.kind === "forms" ? 2 : (q.blanks || 1);
+    var vals = [];
+    var any = false;
+    for (var i = 0; i < count; i++) {
+      var input = document.getElementById("blank" + i);
+      var value = input ? input.value : ((existing && existing.values && existing.values[i]) || "");
+      vals.push(value);
+      if (String(value || "").trim()) any = true;
+    }
+    if (!any) return;
+    var response = { values: vals, checked: true, correct: grade(q, { values: vals }) };
+    session.answers[q.id] = response;
+    save();
+  }
+
   function render() {
+    cancelAdvance();
     var session = state.session;
     if (!session) return home();
     if (session.mode === "sim") return renderSim();
@@ -407,11 +568,13 @@
       else home();
     });
     document.getElementById("prev").addEventListener("click", function () {
+      flushPending();
+      cancelAdvance();
+      settleCurrent();
       if (session.index > 0) { session.index -= 1; save(); render(); }
     });
     document.getElementById("next").addEventListener("click", function () {
-      if (session.index < session.ids.length - 1) { session.index += 1; save(); render(); }
-      else finishPractice();
+      goNext();
     });
     var speakBtn = document.getElementById("speak");
     if (speakBtn) speakBtn.addEventListener("click", function () { speak(q.speak || q.prompt); });
@@ -456,7 +619,7 @@
       index += 1;
       if (value) {
       var tone = "";
-      if (locked) tone = answered && answered.correct ? " is-locked" : " is-miss";
+      if (locked) tone = answered && grade(q, answered) ? " is-locked" : " is-miss";
       return '<span class="filled' + tone + '">' + esc(value) + "</span>";
     }
       return '<span class="gap">______</span>';
@@ -518,11 +681,11 @@
         if (original === q.answer) {
           btn.classList.add("is-right");
           btn.insertAdjacentHTML("beforeend", '<span class="mark-result">✓</span>');
-        } else if (answered && Number(answered.value) === original) {
+        } else if (answered && choiceIndex(q, answered.value) === original) {
           btn.classList.add("is-wrong");
           btn.insertAdjacentHTML("beforeend", '<span class="mark-result">✕</span>');
         }
-      } else if (answered && Number(answered.value) === original) btn.classList.add("is-picked");
+      } else if (answered && choiceIndex(q, answered.value) === original) btn.classList.add("is-picked");
       btn.addEventListener("click", function (event) {
         if (locked) return;
         ripple(btn, event);
@@ -530,9 +693,17 @@
           state.session.answers[q.id] = { value: String(original), checked: false };
           save();
           renderSim();
+          scheduleAdvance(350);
           return;
         }
-        window.setTimeout(function () { commit(q, { value: String(original) }); }, 140);
+        var qid = q.id;
+        pendingAnswer = { id: qid, response: { value: String(original) } };
+        pendingCommit = window.setTimeout(function () {
+          pendingCommit = 0;
+          pendingAnswer = null;
+          if (!state.session || !current() || current().id !== qid) return;
+          commit(q, { value: String(original) });
+        }, 140);
       });
       body.appendChild(btn);
     });
@@ -562,6 +733,7 @@
           state.session.answers[q.id] = { value: pair[0], checked: false };
           save();
           renderSim();
+          scheduleAdvance(350);
           return;
         }
         commit(q, { value: pair[0] });
@@ -618,7 +790,10 @@
         state.session.answers[q.id] = { parts: chosen, used: used, value: chosen.join(" "), checked: false };
         save();
         if (!sim && chosen.length === q.words.length) commit(q, { parts: chosen, used: used, value: chosen.join(" ") });
-        else if (sim) renderSim();
+        else if (sim) {
+          renderSim();
+          if (chosen.length === q.words.length) scheduleAdvance(350);
+        }
         else render();
       });
       pool.appendChild(btn);
@@ -659,7 +834,7 @@
       btn.className = "chip" + (pick === pair[0] ? " is-picked" : "");
       btn.dir = "ltr";
       if (map[pair[0]]) {
-        var okPair = !locked || map[pair[0]] === pair[1];
+        var okPair = !locked || canon(map[pair[0]]) === canon(pair[1]);
         btn.classList.add(okPair ? "is-paired" : "is-miss");
         btn.style.setProperty("--pair", PAIR_COLORS[idx % PAIR_COLORS.length]);
         btn.innerHTML = '<span class="pair-no">' + (idx + 1) + "</span>" + esc(pair[0]);
@@ -688,7 +863,7 @@
       btn.className = "chip";
       btn.dir = "ltr";
       if (owner) {
-        var correct = q.pairs[idx] && q.pairs[idx][1] === meaning;
+        var correct = q.pairs[idx] && canon(q.pairs[idx][1]) === canon(meaning);
         var okPair = !locked || correct;
         btn.classList.add(okPair ? "is-paired" : "is-miss");
         btn.style.setProperty("--pair", PAIR_COLORS[Math.max(idx, 0) % PAIR_COLORS.length]);
@@ -707,7 +882,10 @@
         state.session.answers[q.id] = { map: map, pick: "", checked: false };
         save();
         if (!sim && done) commit(q, { map: map });
-        else sim ? renderSim() : render();
+        else if (sim) {
+          renderSim();
+          if (done) scheduleAdvance(350);
+        } else render();
       });
       right.appendChild(btn);
     });
@@ -726,7 +904,7 @@
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "chip" + (values.indexOf(word) !== -1 ? " is-picked" : "");
-        if (locked && values.indexOf(word) !== -1) btn.classList.add(answered && answered.correct ? "is-hit" : "is-miss");
+        if (locked && values.indexOf(word) !== -1) btn.classList.add(answered && grade(q, answered) ? "is-hit" : "is-miss");
         btn.dir = "ltr";
         btn.textContent = word;
         btn.disabled = locked;
@@ -777,6 +955,7 @@
           state.session.answers[q.id] = { values: vals, checked: false };
           save();
           renderSim();
+          if (vals.some(function (value) { return String(value || "").trim(); })) scheduleAdvance(350);
         } else commit(q, { values: vals });
       });
       body.appendChild(check);
@@ -792,6 +971,7 @@
     haptic(ok);
     render();
     if (ok) burst(document.querySelector(".choice.is-right, .big.is-right, .filled.is-locked, .qcard"));
+    scheduleAdvance(ok ? 700 : 2000);
   }
 
   function rich(text) {
@@ -836,7 +1016,9 @@
     var html = '<div class="feedback ' + (ok ? "ok" : "bad") + '">';
     if (ok) html += '<p class="status">إجابة صحيحة</p>';
     else if (q.kind === "match") html += '<p class="status">راجع الأزواج</p>';
-    else html += '<p class="status">الإجابة الصحيحة: <bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi></p>";
+    else html += '<p class="status bad-line">إجابة غير صحيحة</p><p class="status key-line">الإجابة الصحيحة: <bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi></p>";
+    html += '<p class="rule-line" dir="rtl">' + rich(pack.rule) + "</p>";
+    html += '<button class="ghost pin-explain" id="pin-explain" type="button">ثبّت</button>';
     html += '<article class="ex-card"><h3>القاعدة</h3><p dir="rtl">' + rich(pack.rule) + "</p></article>";
     if (q.kind === "match") {
       html += '<article class="ex-card"><h3>الأزواج</h3><ul class="pair-list">';
@@ -860,6 +1042,12 @@
     scroll.className = "feedback-scroll";
     while (shell.firstChild) scroll.appendChild(shell.firstChild);
     shell.appendChild(scroll);
+    box.addEventListener("click", function () { pauseAdvance(); });
+    var pin = document.getElementById("pin-explain");
+    if (pin) pin.addEventListener("click", function (event) {
+      event.stopPropagation();
+      pauseAdvance();
+    });
   }
 
   function ripple(btn, event) {
@@ -899,7 +1087,7 @@
     var rows = session.ids.map(function (id) {
       var q = byId(id);
       var ans = session.answers[id];
-      return { id: id, correct: !!(ans && ans.correct) };
+      return { id: id, correct: !!(ans && grade(q, ans)), picked: pickedText(q, ans) };
     });
     var score = rows.filter(function (row) { return row.correct; }).length;
     session.finished = true;
@@ -944,7 +1132,8 @@
       var q = byId(id);
       var row = document.createElement("article");
       row.className = "miss-row";
-      row.innerHTML = '<p dir="ltr">' + esc(q.prompt) + '</p><small>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + "</bdi></small>";
+      var picked = (state.session.answers[id] && pickedText(q, state.session.answers[id])) || "بدون إجابة";
+      row.innerHTML = '<p dir="ltr">' + esc(q.prompt) + '</p><small>إجابتك: <bdi dir="ltr">' + esc(picked) + '</bdi></small><small>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + "</bdi></small>";
       document.getElementById("miss-list").appendChild(row);
     });
     var retry = document.getElementById("retry");
@@ -1049,6 +1238,7 @@
   }
 
   function renderSim() {
+    cancelAdvance();
     var session = state.session;
     if (session.finished) return showSimResults();
     if (remain() <= 0) return finishSim(true);
@@ -1187,7 +1377,7 @@
       var ans = session.answers[id];
       var response = ans || {};
       if (ans && ans.parts) response = { value: ans.parts.join(" ") };
-      return { id: id, unit: q.unit, correct: grade(q, response), answer: ans || null };
+      return { id: id, unit: q.unit, correct: grade(q, response), answer: ans || null, picked: pickedText(q, ans) };
     });
     var score = rows.filter(function (row) { return row.correct; }).length;
     var byUnit = {};
@@ -1247,7 +1437,7 @@
       var q = byId(row.id);
       var card = document.createElement("article");
       card.className = "review " + (row.correct ? "ok" : "bad");
-      card.innerHTML = "<h2>سؤال " + ltr(i + 1) + '</h2><p dir="ltr">' + esc(q.prompt) + '</p><p>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + '</bdi></p><p dir="rtl">' + rich(q.explain.why) + "</p>";
+      card.innerHTML = "<h2>سؤال " + ltr(i + 1) + '</h2><p dir="ltr">' + esc(q.prompt) + '</p><p>إجابتك: <bdi dir="ltr">' + esc(row.picked || pickedText(q, row.answer)) + '</bdi></p><p>الصحيح: <bdi dir="ltr">' + esc(correctText(q)) + '</bdi></p><p dir="rtl">' + rich(q.explain.why) + "</p>";
       document.getElementById("review").appendChild(card);
     });
     var retry = document.getElementById("retry");
