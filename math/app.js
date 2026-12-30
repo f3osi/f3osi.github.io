@@ -121,6 +121,7 @@
           '<button class="mode practice" id="start-practice" type="button"><span class="ico">' + icon("practice") + '</span><strong>تدريب</strong><span>تصحيح فوري، تلميح، وحل خطوة بخطوة.</span></button>' +
           '<button class="mode exam" id="start-exam" type="button"><span class="ico">' + icon("exam") + '</span><strong>اختبار</strong><span>مؤقت، شبكة أسئلة، ثم تقرير النتيجة.</span></button>' +
         "</div>" +
+        '<form class="jump" id="home-jump"><label for="home-jump-num">روح لسؤال برقمه</label><input id="home-jump-num" inputmode="numeric" placeholder="من 1 إلى 56" /><button class="ghost" type="submit">افتح السؤال</button></form>' +
         '<div class="continue-row" id="continue-row"></div>' +
         '<p class="hint-install">على الآيفون: افتح الصفحة في Safari، اضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية». بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
         '<div class="reset-row"><button class="ghost" id="reset" type="button">مسح التقدم المحفوظ</button></div>' +
@@ -159,6 +160,10 @@
       document.getElementById("continue-row").appendChild(again);
     }
 
+    document.getElementById("home-jump").addEventListener("submit", function (event) {
+      event.preventDefault();
+      jumpTo(document.getElementById("home-jump-num").value);
+    });
     document.getElementById("start-practice").addEventListener("click", function () { begin("practice"); });
     document.getElementById("start-exam").addEventListener("click", function () { begin("exam"); });
     document.getElementById("reset").addEventListener("click", function () {
@@ -213,6 +218,7 @@
         '<div class="progress"><i style="width:' + (((session.index) / total) * 100) + '%"></i></div>' +
         '<span class="count">' + (session.index + 1) + " / " + total + "</span>" +
       "</div>" +
+      '<form class="jump" id="jump-form"><label for="jump-num">روح لسؤال</label><input id="jump-num" inputmode="numeric" placeholder="رقم السؤال" /><button class="ghost" type="submit">اذهب</button></form>' +
       '<div class="dots" id="dots"></div>' +
       (exam ? '<div class="exam-bar"><span>الوقت المتبقي ' + formatTime(remain) + '</span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
       '<article class="qcard" id="qcard"></article>' +
@@ -228,6 +234,10 @@
     bindSwipe();
 
     document.getElementById("back-home").addEventListener("click", startScreen);
+    document.getElementById("jump-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      jumpTo(document.getElementById("jump-num").value);
+    });
     document.getElementById("prev").addEventListener("click", function () {
       cancelAdvance();
       if (session.index > 0) { session.index -= 1; resetHelp(session); save(); renderSession(); }
@@ -315,21 +325,34 @@
     } else {
       body.innerHTML = writtenMarkup(q);
       var input = document.getElementById("written");
-      if (answered) input.value = answered.value || "";
-      if (locked) {
-        input.disabled = true;
-        input.classList.add(answered.correct ? "is-correct" : "is-wrong");
-      }
-      input.addEventListener("keydown", function (event) {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          submitWritten(q, input.value, exam);
+      if (q.id === 50) {
+        if (answered && answered.value) {
+          answered.value.split(",").forEach(function (part, i) {
+            var cell = document.getElementById("m" + i);
+            if (cell) cell.value = part;
+          });
         }
-      });
-      bindKeypad(input);
-      if (q.kind === "self") body.insertAdjacentHTML("afterbegin", graphSvg());
+        if (locked) body.querySelectorAll(".matrix-grid input").forEach(function (cell) {
+          cell.disabled = true;
+          cell.classList.add(answered.correct ? "is-correct" : "is-wrong");
+        });
+      } else {
+        if (answered) input.value = answered.value || "";
+        if (locked) {
+          input.disabled = true;
+          input.classList.add(answered.correct ? "is-correct" : "is-wrong");
+        }
+        input.addEventListener("keydown", function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            submitWritten(q, input.value, exam);
+          }
+        });
+        bindKeypad(input);
+      }
+      if (q.kind === "self") body.insertAdjacentHTML("afterbegin", graphSvg() + valueTable());
       document.getElementById("check-written").addEventListener("click", function () {
-        submitWritten(q, input.value, exam);
+        submitWritten(q, readWritten(q), exam);
       });
       if (locked && answered) {
         var note = document.createElement("p");
@@ -374,12 +397,34 @@
   }
 
   function writtenMarkup(q) {
+    if (q.id === 50) {
+      return '<div class="answer-box">' +
+        '<p class="matrix-label">اكتب عناصر الناتج</p>' +
+        '<div class="matrix-grid" dir="ltr">' +
+          '<input id="m0" inputmode="numeric" aria-label="الصف الأول العمود الأول" />' +
+          '<input id="m1" inputmode="numeric" aria-label="الصف الأول العمود الثاني" />' +
+          '<input id="m2" inputmode="numeric" aria-label="الصف الثاني العمود الأول" />' +
+          '<input id="m3" inputmode="numeric" aria-label="الصف الثاني العمود الثاني" />' +
+        "</div>" +
+        '<button class="primary" id="check-written" type="button">تحقق</button>' +
+        "</div>";
+    }
     var label = q.kind === "self" ? "اكتب المجال والمدى، مثل: المجال جميع الأعداد الحقيقية، المدى y>=0" : (q.hint || "اكتب الإجابة");
     return '<div class="answer-box">' +
       '<input id="written" autocomplete="off" placeholder="' + label.replace(/"/g, "") + '" />' +
       '<div class="keypad" id="keypad"></div>' +
       '<button class="primary" id="check-written" type="button">تحقق</button>' +
       "</div>";
+  }
+
+  function readWritten(q) {
+    if (q.id !== 50) return document.getElementById("written").value;
+    return [0, 1, 2, 3].map(function (i) { return document.getElementById("m" + i).value.trim(); }).join(",");
+  }
+
+  function valueTable() {
+    return '<table class="vtable"><caption>جدول القيم</caption><thead><tr><th>x</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>' +
+      "<tbody><tr><th>f(x)</th><td>2</td><td>1</td><td>0</td><td>1</td><td>2</td></tr></tbody></table>";
   }
 
   function bindKeypad(input) {
@@ -401,14 +446,14 @@
   }
 
   function graphSvg() {
-    return '<svg class="graph" viewBox="0 0 320 220" role="img" aria-label="رسم الدالة f(x)=|x-2|">' +
-      '<line x1="20" y1="170" x2="300" y2="170" stroke="currentColor" stroke-opacity="0.35"/>' +
-      '<line x1="150" y1="20" x2="150" y2="200" stroke="currentColor" stroke-opacity="0.35"/>' +
-      '<path d="M40 50 L150 170 L270 50"/>' +
-      '<circle cx="150" cy="170" r="4" fill="currentColor"/>' +
-      '<text x="156" y="188" font-size="12">2</text>' +
-      '<text x="278" y="164" font-size="12">x</text>' +
-      '<text x="156" y="28" font-size="12">y</text>' +
+    return '<svg class="graph" viewBox="0 0 320 230" role="img" aria-label="رسم الدالة f(x)=|x-2| ورأسها عند (2,0)">' +
+      '<line x1="24" y1="170" x2="300" y2="170" stroke="currentColor" stroke-opacity="0.35"/>' +
+      '<line x1="86" y1="18" x2="86" y2="210" stroke="currentColor" stroke-opacity="0.35"/>' +
+      '<path class="graph-line" d="M46 70 L166 170 L286 70" fill="none" stroke="currentColor" stroke-width="3"/>' +
+      '<circle class="graph-vertex" cx="166" cy="170" r="5" fill="currentColor"/>' +
+      '<text x="176" y="192" font-size="14" fill="currentColor">(2,0)</text>' +
+      '<text x="286" y="164" font-size="12">x</text>' +
+      '<text x="94" y="28" font-size="12">y</text>' +
       "</svg>";
   }
 
@@ -565,6 +610,17 @@
     }, { passive: true });
   }
 
+  function jumpTo(raw) {
+    var digits = "٠١٢٣٤٥٦٧٨٩";
+    var id = Number(String(raw || "").replace(/[٠-٩]/g, function (d) { return String(digits.indexOf(d)); }));
+    if (!id || id < 1 || id > 56) return;
+    if (!state.session || state.session.finished || state.session.ids.indexOf(id) === -1) begin("practice");
+    state.session.index = state.session.ids.indexOf(id);
+    resetHelp(state.session);
+    save();
+    renderSession();
+  }
+
   function resetHelp(session) {
     session.hint = false;
     session.steps = 0;
@@ -585,20 +641,24 @@
     if (session.open || session.steps || session.showAll) {
       var shown = session.showAll ? pack.steps.length : (session.steps || 0);
       html += '<div class="reveal explain">';
-      html += '<section class="ex-block"><h3><span>💡</span> الفكرة</h3><p>' + math(pack.idea) + "</p></section>";
-      html += '<section class="ex-block rule"><h3><span>📐</span> القانون</h3><div class="rule-box">' + math(pack.rule) + "</div></section>";
+      html += '<section class="ex-block"><h3><span>1</span> الفكرة</h3><p>' + math(pack.idea) + "</p></section>";
+      html += '<section class="ex-block rule"><h3><span>2</span> القانون</h3><div class="rule-box">' + math(pack.rule) + "</div></section>";
+      if (q.id === 51 && (session.showAll || shown)) html += '<section class="ex-block"><h3><span>3</span> الجدول والرسم</h3>' + valueTable() + graphSvg() + '<p class="domain-range">المجال: جميع الأعداد الحقيقية<br>المدى: ' + math("$y\\ge 0$") + "</p></section>";
       if (shown) {
-        html += '<section class="ex-block"><h3><span>✏️</span> الحل خطوة بخطوة</h3>' + pack.steps.slice(0, shown).map(function (step, i) {
+        html += '<section class="ex-block"><h3><span>' + (q.id === 51 ? "4" : "3") + '</span> الحل خطوة بخطوة</h3>' + pack.steps.slice(0, shown).map(function (step, i) {
           return '<div class="step"><span class="n">' + (i + 1) + "</span><div>" + math(step) + "</div></div>";
         }).join("") + "</section>";
       }
       if (session.showAll || shown >= pack.steps.length) {
+        if (q.kind !== "mcq" && q.kind !== "tf") {
+          html += '<section class="ex-block final"><h3><span>✓</span> الإجابة النهائية</h3><div class="final-box">' + math(q.display || "") + "</div></section>";
+        }
         if (pack.why && pack.why.length) {
-          html += '<section class="ex-block"><h3><span>✗</span> ' + (q.kind === "tf" ? "ليش صح أو خطأ" : "ليش باقي الخيارات غلط") + "</h3>" + pack.why.map(function (line) {
+          html += '<section class="ex-block"><h3><span>4</span> ' + (q.kind === "tf" ? "ليش صح أو خطأ" : "ليش باقي الخيارات غلط") + "</h3>" + pack.why.map(function (line) {
             return '<p class="why">' + math(line) + "</p>";
           }).join("") + "</section>";
         }
-        if (pack.trap) html += '<section class="ex-block trap"><h3><span>⚠️</span> انتبه</h3><p>' + math(pack.trap) + "</p></section>";
+        if (pack.trap) html += '<section class="ex-block trap"><h3><span>5</span> انتبه</h3><p>' + math(pack.trap) + "</p></section>";
       }
       html += "</div>";
     }
