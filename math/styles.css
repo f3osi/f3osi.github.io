@@ -298,10 +298,32 @@ html[data-theme="light"] .hero h1 {
   padding: var(--space-2);
 }
 .pages-entry strong, .page-card strong { display: block; font-size: var(--text-q); }
-.pages-entry span, .page-card span, .page-card small { display: block; color: var(--muted); font-size: var(--text-cap); margin-top: 4px; }
+.pages-entry span, .page-card > span:not(.page-index), .page-card small { display: block; color: var(--muted); font-size: var(--text-cap); margin-top: 4px; }
 .pages-hero h1 { font-size: 32px; margin-top: var(--space-2); }
 .page-list { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
-.page-card { min-height: 84px; padding: var(--space-2); }
+.page-card {
+  min-height: 96px;
+  padding: 16px 16px 16px 18px;
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  column-gap: 12px;
+  align-items: center;
+  background: linear-gradient(145deg, rgba(109, 77, 255, 0.22), rgba(18, 181, 208, 0.10));
+  border-color: rgba(139, 116, 255, 0.34);
+}
+.page-card .page-index {
+  grid-row: 1 / span 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-weight: 800;
+  background: linear-gradient(145deg, #6d4dff, #2563eb);
+}
+.page-card strong, .page-card span, .page-card small { grid-column: 2; }
+.page-card small { color: var(--accent-2); }
 
 .modes {
   display: grid;
@@ -915,6 +937,7 @@ html[data-theme="light"] .answer-box input.is-wrong { background: #fee2e2; color
   .prompt { font-size: var(--text-q); }
   .choice { font-size: var(--text-opt); }
   body { padding-bottom: 88px; }
+  .results { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
