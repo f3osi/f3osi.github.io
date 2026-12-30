@@ -116,13 +116,13 @@
     questions.forEach(function (q) { counts[q.unit] = (counts[q.unit] || 0) + 1; });
     view.innerHTML =
       '<section class="home">' +
-        '<div class="hero-block"><i class="glow"></i><p class="kicker">MEGA GOAL 2</p><h1>مراجعة الإنجليزي</h1><p>ورقة المعلم، بتصحيح فوري وشرح قصير. المحاكاة بدون تصحيح حتى التسليم.</p></div>' +
+        '<div class="hero-block"><i class="glow"></i><div class="hero-words" aria-hidden="true"><span>Does</span><span>passive</span><span>which</span><span>enough</span></div><p class="kicker">MEGA GOAL 2</p><h1>مراجعة الإنجليزي</h1><p>ورقة المعلم، بتصحيح فوري وشرح قصير. المحاكاة بدون تصحيح حتى التسليم.</p></div>' +
         '<button class="sim-cta" id="open-sim" type="button"><strong>محاكاة الاختبار</strong><span>أسئلة عشوائية من كل الوحدات، مؤقت، وشبكة أسئلة.</span></button>' +
+        '<div class="home-links"><button class="ghost" id="jump-pages" type="button"><strong>اختبر الصفحات</strong><span>اختبار لكل صفحة من الورقة</span></button><button class="ghost" id="open-rules" type="button"><strong>القواعد</strong><span>قواعد ومفردات مع بحث</span></button></div>' +
         '<p class="section-label">الوحدات</p>' +
         '<div class="unit-grid" id="units"></div>' +
-        '<p class="section-label">اختبر الصفحات</p>' +
+        '<p class="section-label" id="pages-label">صفحات الورقة</p>' +
         '<div class="page-strip" id="pages"></div>' +
-        '<button class="rules-entry" id="open-rules" type="button"><strong>القواعد</strong><span>مراجعة سريعة للقواعد والمفردات، مع بحث.</span></button>' +
         '<div id="continue-row"></div>' +
         '<p class="hint">على الآيفون: Safari، ثم مشاركة، ثم إضافة إلى الشاشة الرئيسية. بعد أول زيارة تعمل المراجعة بدون إنترنت.</p>' +
       "</section>";
@@ -136,7 +136,7 @@
       btn.type = "button";
       btn.style.setProperty("--unit", look.color);
       btn.style.setProperty("--i", String(index));
-      btn.innerHTML = '<span class="ico">' + look.icon + "</span><strong>" + esc(unit.name) + "</strong><span>" + esc(look.ar) + "</span><small>" + ltr(counts[unit.id] || 0) + " سؤال</small>" + ring(pct, look.color);
+      btn.innerHTML = '<span class="ico">' + look.icon + "</span><strong>" + esc(unit.name) + "</strong><span>" + esc(look.ar) + "</span><small>" + ltr(counts[unit.id] || 0) + " سؤال</small>" + (best ? ring(pct, look.color) : '<small class="not-started">لم تبدأ</small>');
       btn.addEventListener("click", function () { begin("practice", questions.filter(function (q) { return q.unit === unit.id; }).map(function (q) { return q.id; }), null, unit.id); });
       box.appendChild(btn);
     });
@@ -160,6 +160,9 @@
     }
     document.getElementById("open-sim").addEventListener("click", simSetup);
     document.getElementById("open-rules").addEventListener("click", rulesScreen);
+    document.getElementById("jump-pages").addEventListener("click", function () {
+      document.getElementById("pages-label").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   function pagesScreen() {
@@ -360,25 +363,41 @@
 
   function paintOrder(q, answered, locked, sim, body) {
     var chosen = answered && answered.parts ? answered.parts.slice() : [];
-    var line = document.createElement("p");
-    line.className = "built";
-    line.dir = "ltr";
-    line.textContent = chosen.join(" ") || "…";
-    body.appendChild(line);
+    var used = answered && answered.used ? answered.used.slice() : [];
+    var slots = document.createElement("div");
+    slots.className = "slots";
+    slots.dir = "ltr";
+    if (!chosen.length) slots.textContent = "";
+    chosen.forEach(function (word, idx) {
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip";
+      chip.dir = "ltr";
+      chip.textContent = word;
+      chip.disabled = locked;
+      chip.addEventListener("click", function () {
+        if (locked) return;
+        chosen.splice(idx, 1);
+        used.splice(idx, 1);
+        state.session.answers[q.id] = { parts: chosen, used: used, value: chosen.join(" "), checked: false };
+        save();
+        sim ? renderSim() : render();
+      });
+      slots.appendChild(chip);
+    });
+    body.appendChild(slots);
     var pool = document.createElement("div");
     pool.className = "chips";
-    var used = answered && answered.used ? answered.used.slice() : [];
     q.words.forEach(function (word, i) {
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "chip";
+      btn.className = "chip" + (used.indexOf(i) !== -1 ? " is-ghost" : "");
       btn.dir = "ltr";
       btn.textContent = word;
       btn.disabled = locked || used.indexOf(i) !== -1;
       btn.addEventListener("click", function () {
         chosen.push(word);
         used.push(i);
-        btn.classList.add("fly");
         state.session.answers[q.id] = { parts: chosen, used: used, value: chosen.join(" "), checked: false };
         save();
         if (!sim && chosen.length === q.words.length) commit(q, { parts: chosen, used: used, value: chosen.join(" ") });
@@ -388,18 +407,6 @@
       pool.appendChild(btn);
     });
     body.appendChild(pool);
-    if (!locked) {
-      var reset = document.createElement("button");
-      reset.className = "ghost";
-      reset.type = "button";
-      reset.textContent = "إعادة الترتيب";
-      reset.addEventListener("click", function () {
-        delete state.session.answers[q.id];
-        save();
-        sim ? renderSim() : render();
-      });
-      body.appendChild(reset);
-    }
   }
 
   function paintMatch(q, answered, locked, sim, body) {
@@ -521,7 +528,7 @@
     var box = document.getElementById("feedback");
     var pack = q.explain;
     var html = '<div class="feedback ' + (ok ? "ok" : "bad") + '">';
-    html += '<article class="ex-card"><h3>' + (ok ? "إجابة صحيحة" : "الإجابة الصحيحة") + "</h3><p>" + (ok ? "أحسنت." : '<bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi>") + "</p></article>";
+    html += '<p class="status">' + (ok ? "إجابة صحيحة" : "الإجابة الصحيحة: ") + (ok ? "" : '<bdi class="en-chip" dir="ltr">' + esc(correctText(q)) + "</bdi>") + "</p>";
     html += '<article class="ex-card"><h3>القاعدة</h3><p>' + rich(pack.rule) + "</p></article>";
     html += '<article class="ex-card"><h3>ليش صحيحة</h3><p>' + rich(pack.why) + "</p></article>";
     if (pack.wrong && pack.wrong.length) {
@@ -693,8 +700,8 @@
       (q.passage ? passageHtml(q, false) : "") +
       '<article class="qcard" id="qcard"></article>' +
       '<div class="grid" id="grid"></div>' +
-      '<div class="quiz-end-space" aria-hidden="true"></div>' +
       '<button class="primary submit" id="submit" type="button">تسليم الاختبار</button>' +
+      '<div class="quiz-end-space" aria-hidden="true"></div>' +
       '<div class="navrow">' +
         '<button class="ghost" id="prev" type="button">السابق</button>' +
         '<button class="primary" id="next" type="button">التالي</button>' +
