@@ -283,6 +283,26 @@ html[data-theme="light"] .hero h1 {
 }
 .hero p { margin: 0; color: var(--muted); font-size: 18px; }
 
+.pages-entry, .page-card {
+  width: 100%;
+  text-align: right;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.pages-entry {
+  margin-top: var(--space-2);
+  min-height: 72px;
+  padding: var(--space-2);
+}
+.pages-entry strong, .page-card strong { display: block; font-size: var(--text-q); }
+.pages-entry span, .page-card span, .page-card small { display: block; color: var(--muted); font-size: var(--text-cap); margin-top: 4px; }
+.pages-hero h1 { font-size: 32px; margin-top: var(--space-2); }
+.page-list { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.page-card { min-height: 84px; padding: var(--space-2); }
+
 .modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
