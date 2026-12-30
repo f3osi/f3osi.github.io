@@ -217,8 +217,8 @@
         '<button class="ghost" id="back-home" type="button">الرئيسية</button>' +
         '<div class="progress"><i style="width:' + (((session.index) / total) * 100) + '%"></i></div>' +
         '<span class="count">' + (session.index + 1) + " / " + total + "</span>" +
+        '<form class="jump jump-head" id="jump-form"><input id="jump-num" inputmode="numeric" aria-label="رقم السؤال" placeholder="رقم" /><button class="ghost" type="submit">اذهب</button></form>' +
       "</div>" +
-      '<form class="jump" id="jump-form"><label for="jump-num">روح لسؤال</label><input id="jump-num" inputmode="numeric" placeholder="رقم السؤال" /><button class="ghost" type="submit">اذهب</button></form>' +
       '<div class="dots" id="dots"></div>' +
       (exam ? '<div class="exam-bar"><span>الوقت المتبقي ' + formatTime(remain) + '</span><button class="ghost" id="flag" type="button">' + (session.flags[q.id] ? "إلغاء التعليم" : "علّم للمراجعة") + "</button></div>" : "") +
       '<article class="qcard" id="qcard"></article>' +
@@ -629,6 +629,30 @@
     session.showAll = false;
   }
 
+  function inlineMath(src) {
+    if (!src) return "";
+    return String(src).replace(/\$([^$]+)\$/g, function (_, tex) {
+      try {
+        return '<span class="math" dir="ltr">' + katex.renderToString(tex, { throwOnError: false, displayMode: false }) + "</span>";
+      } catch (err) {
+        return tex;
+      }
+    });
+  }
+
+  function stepCard(step, i) {
+    var card = typeof step === "string" ? { title: "خطوة " + (i + 1), math: [], reason: step } : step;
+    var lines = (card.math || []).map(function (tex) {
+      try {
+        return '<div class="step-math" dir="ltr">' + katex.renderToString(tex, { throwOnError: false, displayMode: true }) + "</div>";
+      } catch (err) {
+        return "";
+      }
+    }).join("");
+    return '<article class="step-card"><header><span class="n">' + (i + 1) + "</span><strong>" + card.title + "</strong></header>" +
+      lines + (card.reason ? '<p class="reason">' + inlineMath(card.reason) + "</p>" : "") + "</article>";
+  }
+
   function explainOf(q) {
     return (window.MATH_EXPLAIN && window.MATH_EXPLAIN[q.id]) || { idea: "", rule: "", steps: q.steps || [], why: q.why || [], trap: "" };
   }
@@ -647,7 +671,7 @@
       if (q.id === 51 && (session.showAll || shown)) html += '<section class="ex-block"><h3><span>3</span> الجدول والرسم</h3>' + valueTable() + graphSvg() + '<p class="domain-range">المجال: جميع الأعداد الحقيقية<br>المدى: ' + math("$y\\ge 0$") + "</p></section>";
       if (shown) {
         html += '<section class="ex-block"><h3><span>' + (q.id === 51 ? "4" : "3") + '</span> الحل خطوة بخطوة</h3>' + pack.steps.slice(0, shown).map(function (step, i) {
-          return '<div class="step"><span class="n">' + (i + 1) + "</span><div>" + math(step) + "</div></div>";
+          return stepCard(step, i);
         }).join("") + "</section>";
       }
       if (session.showAll || shown >= pack.steps.length) {
