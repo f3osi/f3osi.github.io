@@ -1,6 +1,5 @@
 {
   "entries": [
-    {"date": "2026-01-31", "clip": "2026-01-31", "width": 720, "height": 1280, "people": []},
     {"date": "2026-04-08", "clip": "2026-04-08", "width": 720, "height": 1276, "people": []},
     {"date": "2026-04-15", "clip": "2026-04-15", "width": 480, "height": 854, "caption": "يوم ميلادي", "birthday": true, "people": []},
     {"date": "2026-05-26", "photos": ["2026-05-26_eid-1", "2026-05-26_eid-2", "2026-05-26_eid-3", "2026-05-26_eid-4"], "caption": "عيد الأضحى", "people": []},
@@ -32,6 +31,7 @@
     {"date": "2026-12-23", "time": "01:09", "stem": "2026-12-23_010914", "people": ["F3osi", "Faisal"]},
     {"date": "2026-12-23", "time": "03:15", "stem": "2026-12-23_031526", "people": ["F3osi", "Faisal"]},
     {"date": "2026-12-25", "time": "03:02", "stem": "2026-12-25_030230", "people": ["F3osi", "Faisal"]},
-    {"date": "2026-12-25", "clip": "2026-12-25", "width": 480, "height": 854, "people": []}
+    {"date": "2026-12-25", "clip": "2026-12-25", "width": 480, "height": 854, "people": []},
+    {"date": "2026-12-31", "clip": "2026-12-31", "width": 720, "height": 1280, "people": []}
   ]
 }

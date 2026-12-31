@@ -41,7 +41,7 @@
   function render() {
     var hero = document.createElement("section");
     hero.className = "hero";
-    hero.innerHTML = "<h1>F3osi Recap</h1><p>2026 · F3osi, Faisal, Nawaf, and Jassim.</p>";
+    hero.innerHTML = '<h1 aria-label="F3osi Recap"><span>F3osi</span><span>Recap</span></h1>';
     main.appendChild(hero);
 
     var lastMonth = "";
@@ -113,7 +113,7 @@
         caption + "</div>" +
         (people.length
           ? '<div class="people">' + people.map(function (name) {
-            return '<div class="person"><img src="' + AVATARS[name] + '" alt="" width="48" height="48" /><span>' + name + "</span></div>";
+            return '<div class="person"><img src="' + AVATARS[name] + '" alt="" width="48" height="48" loading="lazy" decoding="async" /><span>' + name + "</span></div>";
           }).join("") + "</div>"
           : "");
       main.appendChild(article);
@@ -141,6 +141,7 @@
       intro.classList.add("is-done");
       window.setTimeout(function () {
         intro.hidden = true;
+        intro.setAttribute("aria-hidden", "true");
         document.body.classList.remove("is-intro");
       }, 820);
     }, 1680);
@@ -430,23 +431,27 @@
     var section = document.createElement("section");
     section.className = "guestbook";
     section.id = "guestbook";
+    section.lang = "ar";
     section.innerHTML =
+      '<div class="guest-card">' +
       '<h2 lang="ar" dir="rtl"><bdi>اترك بصمتك</bdi></h2>' +
-      '<p class="guest-lead">Optional. Leave a name and a short note, or keep scrolling.</p>' +
+      '<p class="guest-lead" lang="ar" dir="rtl"><bdi>اختياري. اكتب اسمك ورسالة قصيرة، أو كمّل التصفح.</bdi></p>' +
       '<form class="guest-form" id="guest-form">' +
-      '<label for="guest-name">Name</label>' +
-      '<input id="guest-name" name="name" maxlength="24" required autocomplete="nickname" />' +
-      '<label for="guest-message">Message <span>(optional)</span></label>' +
-      '<textarea id="guest-message" name="message" maxlength="80" rows="3"></textarea>' +
-      '<div class="guest-actions"><button class="guest-primary" type="submit">Leave a mark</button></div>' +
+      '<label for="guest-name" lang="ar" dir="rtl">الاسم</label>' +
+      '<input id="guest-name" name="name" maxlength="24" required autocomplete="nickname" dir="auto" />' +
+      '<label for="guest-message" lang="ar" dir="rtl">رسالة (اختياري)</label>' +
+      '<textarea id="guest-message" name="message" maxlength="80" rows="3" dir="auto"></textarea>' +
+      '<div class="guest-actions"><button class="guest-primary" type="submit" lang="ar">اترك بصمتك</button></div>' +
       "</form>" +
       '<div class="guest-confirm" id="guest-confirm" hidden>' +
       '<p lang="ar" dir="rtl"><bdi>متأكد؟ بصمتك ما تتعدل ولا تنحذف بعد الحفظ</bdi></p>' +
       '<div class="guest-actions">' +
-      '<button class="guest-primary" type="button" id="guest-yes">Save</button>' +
-      '<button type="button" id="guest-no">Cancel</button>' +
+      '<button class="guest-primary" type="button" id="guest-yes" lang="ar">حفظ</button>' +
+      '<button type="button" id="guest-no" lang="ar">إلغاء</button>' +
       "</div></div>" +
-      '<p class="guest-status" id="guest-status" role="status"></p>' +
+      '<p class="guest-status" id="guest-status" role="status" dir="auto"></p>' +
+      "</div>" +
+      '<p class="guest-empty" id="guest-empty" lang="ar" dir="rtl" hidden><bdi>ما فيه بصمات للحين. كن أول واحد.</bdi></p>' +
       '<div class="marks" id="guest-marks"></div>';
     return section;
   }
@@ -463,10 +468,6 @@
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
   }
 
-  function hasArabic(value) {
-    return /[\u0600-\u06FF]/.test(value);
-  }
-
   function blocked(value) {
     var hay = value.toLowerCase();
     return BLOCKED.some(function (word) { return hay.indexOf(word) !== -1; });
@@ -479,19 +480,21 @@
 
   function renderMarks(rows, freshId) {
     var box = document.getElementById("guest-marks");
+    var empty = document.getElementById("guest-empty");
     if (!box) return;
     box.textContent = "";
-    rows.forEach(function (row) {
+    if (empty) empty.hidden = rows.length > 0;
+    rows.forEach(function (row, index) {
       var item = document.createElement("article");
       item.className = "mark" + (row.$id === freshId ? " is-new" : "");
+      item.style.setProperty("--i", String(index));
       var name = document.createElement("strong");
       var message = document.createElement("p");
       name.textContent = row.name || "";
       message.textContent = row.message || "";
-      var dir = hasArabic((row.name || "") + " " + (row.message || "")) ? "rtl" : "ltr";
-      item.dir = dir;
-      name.dir = dir;
-      message.dir = dir;
+      item.dir = "auto";
+      name.dir = "auto";
+      message.dir = "auto";
       item.appendChild(name);
       if (row.message) item.appendChild(message);
       box.appendChild(item);
@@ -507,7 +510,7 @@
     }).then(function (data) {
       renderMarks(data.rows || [], freshId);
     }).catch(function () {
-      setGuestStatus("Marks could not be loaded right now. The rest of the recap still works.");
+      setGuestStatus("تعذر تحميل البصمات الآن. باقي الصفحة تعمل.");
     });
   }
 
@@ -521,15 +524,15 @@
       var name = cleanText(document.getElementById("guest-name").value, 24);
       var message = cleanText(document.getElementById("guest-message").value, 80);
       if (!name) {
-        setGuestStatus("A name is required.");
+        setGuestStatus("الاسم مطلوب.");
         return;
       }
       if (blocked(name + " " + message)) {
-        setGuestStatus("That mark can't be saved.");
+        setGuestStatus("ما نقدر نحفظ هالبصمة.");
         return;
       }
       if (Date.now() - lastSubmit < 30000) {
-        setGuestStatus("Please wait a moment before leaving another mark.");
+        setGuestStatus("انتظر شوي قبل ما تترك بصمة ثانية.");
         return;
       }
       pendingMark = { name: name, message: message };
@@ -545,7 +548,7 @@
       var payload = pendingMark;
       pendingMark = null;
       confirm.hidden = true;
-      setGuestStatus("Saving…");
+      setGuestStatus("جاري الحفظ…");
       fetch(guestUrl("/rows"), {
         method: "POST",
         headers: guestHeaders(),
@@ -556,10 +559,10 @@
       }).then(function (row) {
         lastSubmit = Date.now();
         form.reset();
-        setGuestStatus("Your mark is saved.");
+        setGuestStatus("تم حفظ بصمتك.");
         return loadMarks(row.$id);
       }).catch(function () {
-        setGuestStatus("The mark could not be saved. Please try again later.");
+        setGuestStatus("تعذر حفظ البصمة. حاول مرة ثانية بعدين.");
       });
     });
   }
