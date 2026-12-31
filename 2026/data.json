@@ -2,6 +2,7 @@
   "entries": [
     {"date": "2026-01-10", "clip": "2026-01-10", "width": 480, "height": 854, "people": []},
     {"date": "2026-03-13", "stem": "2026-03-13_faisal-msg", "people": ["F3osi", "Faisal"]},
+    {"date": "2026-04-08", "time": "06:34", "stem": "2026-04-08_dm", "people": ["F3osi"]},
     {"date": "2026-04-08", "clip": "2026-04-08", "width": 720, "height": 1276, "people": []},
     {"date": "2026-04-15", "clip": "2026-04-15", "width": 480, "height": 854, "caption": "يوم ميلادي", "birthday": true, "people": []},
     {"date": "2026-05-26", "photos": ["2026-05-26_eid-1", "2026-05-26_eid-2", "2026-05-26_eid-3", "2026-05-26_eid-4"], "caption": "عيد الأضحى", "people": []},
