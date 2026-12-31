@@ -24,6 +24,12 @@ OLD_REF = "93bd9a2:2026/data.json"
 
 NEW_ITEMS = [
     {
+        "id": "Jan 10 clip",
+        "match": lambda e: e.get("date") == "2026-01-10" and e.get("clip") == "2026-01-10",
+        "people": [],
+        "caption": None,
+    },
+    {
         "id": "Dec 31 clip",
         "match": lambda e: e.get("date") == "2026-12-31" and e.get("clip") == "2026-12-31",
         "people": [],
@@ -218,6 +224,8 @@ def main() -> int:
     dec25 = [e for e in new_entries if e.get("date") == "2026-12-25"]
     if [bool(e.get("clip")) for e in dec25] != [False, True]:
         errors.append("Dec 25 photo and clip are out of order")
+    if not new_entries or new_entries[0].get("clip") != "2026-01-10":
+        errors.append("Jan 10 clip is not the first timeline entry")
     if not new_entries or new_entries[-1].get("clip") != "2026-12-31":
         errors.append("Dec 31 clip is not the last timeline entry")
 
