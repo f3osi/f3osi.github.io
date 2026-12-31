@@ -371,6 +371,12 @@ main { position: relative; z-index: 2; }
   object-fit: contain;
   background: transparent;
 }
+.viewer.is-silent video::-webkit-media-controls-mute-button,
+.viewer.is-silent video::-webkit-media-controls-volume-slider,
+.viewer.is-silent video::-webkit-media-controls-volume-control-container,
+.viewer.is-silent video::-webkit-media-controls-volume-control-hover-background {
+  display: none !important;
+}
 .viewer-stage img[hidden], .viewer-stage video[hidden], .viewer-bar[hidden] { display: none; }
 .viewer-close, .viewer-bar button {
   min-width: 44px; min-height: 44px; border-radius: 12px;
