@@ -68,35 +68,49 @@
           label: label,
           people: people
         });
-        article.className = "entry is-plain is-clip";
+        article.className = "entry is-plain is-clip" + (entry.birthday ? " is-birthday" : "");
+        var caption = entry.caption
+          ? '<p class="caption" lang="ar" dir="rtl"><bdi>' + entry.caption + "</bdi></p>"
+          : "";
+        var burst = entry.birthday
+          ? '<span class="burst" aria-hidden="true">' + "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>" + "</span>"
+          : "";
         article.innerHTML =
           '<div><p class="date"><strong>' + label + "</strong></p>" +
+          '<div class="clip-wrap">' + burst +
           '<button class="clip" type="button" data-index="' + clipIndex + '" aria-label="Play clip from ' + label + '">' +
           '<span class="clip-frame" aria-hidden="true"></span>' +
-          '<video playsinline webkit-playsinline muted loop preload="none" poster="media/' + entry.clip + '-poster.webp" data-src="media/' + entry.clip + '.mp4"></video>' +
+          '<video playsinline webkit-playsinline muted loop preload="none" width="' + (entry.width || 720) + '" height="' + (entry.height || 1276) + '" poster="media/' + entry.clip + '-poster.webp" data-src="media/' + entry.clip + '.mp4"></video>' +
           '<span class="clip-mask" aria-hidden="true"></span>' +
           '<span class="clip-badge">clip</span>' +
           '<span class="clip-progress" aria-hidden="true"><i></i></span>' +
-          "</button></div>";
+          "</button>" + caption + "</div></div>";
         main.appendChild(article);
         return;
       }
       var stems = entry.photos && entry.photos.length ? entry.photos : [entry.stem];
-      var pair = stems.length > 1;
-      article.className = "entry" + (people.length ? "" : " is-plain") + (pair ? " is-pair" : "");
+      var pair = stems.length === 2;
+      var group = stems.length > 2;
+      var clustered = pair || group;
+      article.className = "entry" + (people.length ? "" : " is-plain") + (pair ? " is-pair" : "") + (group ? " is-group" : "");
       var shots = stems.map(function (stem, shotIndex) {
         var photoIndex = photos.length;
         photos.push({ kind: "photo", stem: stem, label: label, people: people });
         var withPeople = people.length ? " with " + people.join(", ") : "";
         var eager = index < 2 && shotIndex === 0 ? "eager" : "lazy";
+        var sizes = group ? "(max-width: 800px) 46vw, 32vw" : pair ? "(max-width: 800px) 92vw, 36vw" : "(max-width: 800px) 92vw, 70vw";
         return '<button class="shot" type="button" data-index="' + photoIndex + '" aria-label="Open photo from ' + label + withPeople + '">' +
-          '<picture><source type="image/avif" srcset="img/' + stem + '-800.avif 800w, img/' + stem + '-1440.avif 1440w" sizes="' + (pair ? "(max-width: 800px) 92vw, 36vw" : "(max-width: 800px) 92vw, 70vw") + '" />' +
-          '<img src="img/' + stem + '-800.webp" srcset="img/' + stem + '-800.webp 800w, img/' + stem + '-1440.webp 1440w" sizes="' + (pair ? "(max-width: 800px) 92vw, 36vw" : "(max-width: 800px) 92vw, 70vw") + '" alt="Photo from ' + label + withPeople + '" loading="' + eager + '" decoding="async" /></picture>' +
+          '<picture><source type="image/avif" srcset="img/' + stem + '-800.avif 800w, img/' + stem + '-1440.avif 1440w" sizes="' + sizes + '" />' +
+          '<img src="img/' + stem + '-800.webp" srcset="img/' + stem + '-800.webp 800w, img/' + stem + '-1440.webp 1440w" sizes="' + sizes + '" alt="Photo from ' + label + withPeople + '" loading="' + eager + '" decoding="async" /></picture>' +
           '<i class="mask" aria-hidden="true"></i></button>';
       }).join("");
+      var caption = entry.caption
+        ? '<p class="caption" lang="ar" dir="rtl"><bdi>' + entry.caption + "</bdi></p>"
+        : "";
       article.innerHTML =
         '<div><p class="date"><strong>' + label + "</strong>" + (entry.time ? "<span>" + entry.time + "</span>" : "") + "</p>" +
-        (pair ? '<div class="pair">' + shots + "</div>" : shots) + "</div>" +
+        (clustered ? '<div class="' + (group ? "group" : "pair") + '">' + shots + "</div>" : shots) +
+        caption + "</div>" +
         (people.length
           ? '<div class="people">' + people.map(function (name) {
             return '<div class="person"><img src="' + AVATARS[name] + '" alt="" width="48" height="48" /><span>' + name + "</span></div>";
