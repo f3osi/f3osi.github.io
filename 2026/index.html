@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; manifest-src 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://nyc.cloud.appwrite.io; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; manifest-src 'none'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="theme-color" content="#f7f4f2" />
@@ -19,7 +19,7 @@
     <meta property="og:image" content="https://f3osi.github.io/2026/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="2026 recap" />
+    <meta property="og:image:alt" content="F3osi Recap" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="F3osi Recap" />
     <meta name="twitter:description" content="A scroll through 2026 with F3osi, Faisal, Nawaf, and Jassim." />
@@ -40,13 +40,13 @@
     <div class="intro" id="intro">
       <p class="intro-kicker"><span>2026</span></p>
       <p class="intro-year" aria-label="F3osi Recap">
-        <span>F3osi</span>
+        <span>F</span><span>3</span><span>o</span><span>s</span><span>i</span>
       </p>
-      <p class="intro-name"><span>Recap</span></p>
+      <p class="intro-name"><span>R</span><span>e</span><span>c</span><span>a</span><span>p</span></p>
     </div>
 
     <header class="mast">
-      <a class="logo" href="/">f3osi</a>
+      <a class="logo" href="/">F3osi</a>
     </header>
 
     <div class="spine" aria-hidden="true"><i id="spine-fill"></i></div>
@@ -58,7 +58,7 @@
         <button class="viewer-close" id="viewer-close" type="button" aria-label="Close">✕</button>
         <div class="viewer-stage" id="viewer-stage">
           <img id="viewer-img" alt="" draggable="false" />
-          <video id="viewer-video" playsinline webkit-playsinline loop preload="none" hidden></video>
+          <video id="viewer-video" playsinline webkit-playsinline loop controls preload="none" hidden></video>
         </div>
         <div class="viewer-bar">
           <button type="button" id="zoom-out" aria-label="Zoom out">−</button>

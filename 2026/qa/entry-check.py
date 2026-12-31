@@ -75,6 +75,12 @@ NEW_ITEMS = [
         "caption": None,
     },
     {
+        "id": "Dec 19 photo",
+        "match": lambda e: e.get("date") == "2026-12-19" and e.get("stem") == "2026-12-19_gta6",
+        "people": [],
+        "caption": None,
+    },
+    {
         "id": "Dec 25 clip",
         "match": lambda e: e.get("date") == "2026-12-25" and e.get("clip") == "2026-12-25",
         "people": [],
@@ -188,6 +194,21 @@ def main() -> int:
             errors.append(f"{item['id']}: caption {caption!r} != {item['caption']!r}")
         else:
             added += 1
+        stems = []
+        if entry.get("stem"):
+            stems.append(entry["stem"])
+        if entry.get("photos"):
+            stems.extend(entry["photos"])
+        if entry.get("clip"):
+            for suffix in (".mp4", "-poster.webp"):
+                media = ROOT / "2026" / "media" / f"{entry['clip']}{suffix}"
+                if not media.exists():
+                    errors.append(f"{item['id']}: missing {media.relative_to(ROOT)}")
+        for stem in stems:
+            for suffix in ("-800.webp", "-1440.webp", "-zoom.webp"):
+                media = ROOT / "2026" / "img" / f"{stem}{suffix}"
+                if not media.exists():
+                    errors.append(f"{item['id']}: missing {media.relative_to(ROOT)}")
 
     dates = [e["date"] for e in new_entries]
     if dates != sorted(dates):

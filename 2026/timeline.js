@@ -119,11 +119,13 @@
       main.appendChild(article);
     });
 
+    main.appendChild(buildGuestbook());
+
     var ending = document.createElement("section");
     ending.className = "ending";
     ending.id = "ending";
     var line = "see u in 2027 🤍";
-    ending.innerHTML = "<p>" + line.split("").map(function (ch, i) {
+    ending.innerHTML = "<p>" + Array.from(line).map(function (ch) {
       return "<span>" + (ch === " " ? "&nbsp;" : ch) + "</span>";
     }).join("") + "</p>";
     main.appendChild(ending);
@@ -134,14 +136,19 @@
       intro.hidden = true;
       return;
     }
+    document.body.classList.add("is-intro");
     window.setTimeout(function () {
       intro.classList.add("is-done");
-      window.setTimeout(function () { intro.hidden = true; }, 820);
+      window.setTimeout(function () {
+        intro.hidden = true;
+        document.body.classList.remove("is-intro");
+      }, 820);
     }, 1680);
   }
 
   function bind() {
-    var nodes = document.querySelectorAll(".entry, .month, .ending");
+    var nodes = document.querySelectorAll(".entry, .month, .ending, .guestbook");
+    bindGuestbook();
     var observer = new IntersectionObserver(function (items) {
       items.forEach(function (item) {
         if (item.isIntersecting) item.target.classList.add("is-in");
@@ -159,10 +166,10 @@
         spine.style.transform = "scaleY(" + p + ")";
         progress.style.transform = "scaleX(" + p + ")";
         if (!reduce && window.innerWidth > 800) {
-          document.querySelectorAll(".entry.is-in .shot img").forEach(function (img) {
-            var rect = img.getBoundingClientRect();
-            var shift = ((rect.top + rect.height / 2) - window.innerHeight / 2) * -0.04;
-            img.style.setProperty("--parallax", shift.toFixed(1) + "px");
+          document.querySelectorAll(".month.is-in h2").forEach(function (title) {
+            var rect = title.getBoundingClientRect();
+            var shift = Math.max(-18, Math.min(18, (window.innerHeight / 2 - rect.top) * 0.03));
+            title.style.transform = "translate3d(" + shift.toFixed(1) + "px, 0, 0)";
           });
         }
         ticking = false;
@@ -407,5 +414,153 @@
     var dx = pts[0].x - pts[1].x;
     var dy = pts[0].y - pts[1].y;
     return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  var GUEST = {
+    endpoint: "https://nyc.cloud.appwrite.io/v1",
+    project: "6b36d3c0002d11ae615f",
+    database: "6b36d3fd0002fc70ded6",
+    table: "6b36d4130004e892c948"
+  };
+  var BLOCKED = ["fuck", "shit", "bitch", "asshole", "slut", "nigger", "faggot", "كس", "كسمك", "شرموط", "عرص", "متناك", "خول", "زب"];
+  var pendingMark = null;
+  var lastSubmit = 0;
+
+  function buildGuestbook() {
+    var section = document.createElement("section");
+    section.className = "guestbook";
+    section.id = "guestbook";
+    section.innerHTML =
+      '<h2 lang="ar" dir="rtl"><bdi>اترك بصمتك</bdi></h2>' +
+      '<p class="guest-lead">Optional. Leave a name and a short note, or keep scrolling.</p>' +
+      '<form class="guest-form" id="guest-form">' +
+      '<label for="guest-name">Name</label>' +
+      '<input id="guest-name" name="name" maxlength="24" required autocomplete="nickname" />' +
+      '<label for="guest-message">Message <span>(optional)</span></label>' +
+      '<textarea id="guest-message" name="message" maxlength="80" rows="3"></textarea>' +
+      '<div class="guest-actions"><button class="guest-primary" type="submit">Leave a mark</button></div>' +
+      "</form>" +
+      '<div class="guest-confirm" id="guest-confirm" hidden>' +
+      '<p lang="ar" dir="rtl"><bdi>متأكد؟ بصمتك ما تتعدل ولا تنحذف بعد الحفظ</bdi></p>' +
+      '<div class="guest-actions">' +
+      '<button class="guest-primary" type="button" id="guest-yes">Save</button>' +
+      '<button type="button" id="guest-no">Cancel</button>' +
+      "</div></div>" +
+      '<p class="guest-status" id="guest-status" role="status"></p>' +
+      '<div class="marks" id="guest-marks"></div>';
+    return section;
+  }
+
+  function guestUrl(path) {
+    return GUEST.endpoint + "/tablesdb/" + GUEST.database + "/tables/" + GUEST.table + path;
+  }
+
+  function guestHeaders() {
+    return { "Content-Type": "application/json", "X-Appwrite-Project": GUEST.project };
+  }
+
+  function cleanText(value, max) {
+    return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+  }
+
+  function hasArabic(value) {
+    return /[\u0600-\u06FF]/.test(value);
+  }
+
+  function blocked(value) {
+    var hay = value.toLowerCase();
+    return BLOCKED.some(function (word) { return hay.indexOf(word) !== -1; });
+  }
+
+  function setGuestStatus(text) {
+    var status = document.getElementById("guest-status");
+    if (status) status.textContent = text;
+  }
+
+  function renderMarks(rows, freshId) {
+    var box = document.getElementById("guest-marks");
+    if (!box) return;
+    box.textContent = "";
+    rows.forEach(function (row) {
+      var item = document.createElement("article");
+      item.className = "mark" + (row.$id === freshId ? " is-new" : "");
+      var name = document.createElement("strong");
+      var message = document.createElement("p");
+      name.textContent = row.name || "";
+      message.textContent = row.message || "";
+      var dir = hasArabic((row.name || "") + " " + (row.message || "")) ? "rtl" : "ltr";
+      item.dir = dir;
+      name.dir = dir;
+      message.dir = dir;
+      item.appendChild(name);
+      if (row.message) item.appendChild(message);
+      box.appendChild(item);
+    });
+  }
+
+  function loadMarks(freshId) {
+    return fetch(guestUrl("/rows?queries[]=" + encodeURIComponent(JSON.stringify({ method: "orderDesc", attribute: "$createdAt" })) + "&queries[]=" + encodeURIComponent(JSON.stringify({ method: "limit", values: [40] }))), {
+      headers: guestHeaders()
+    }).then(function (res) {
+      if (!res.ok) throw new Error("load");
+      return res.json();
+    }).then(function (data) {
+      renderMarks(data.rows || [], freshId);
+    }).catch(function () {
+      setGuestStatus("Marks could not be loaded right now. The rest of the recap still works.");
+    });
+  }
+
+  function bindGuestbook() {
+    var form = document.getElementById("guest-form");
+    var confirm = document.getElementById("guest-confirm");
+    if (!form || !confirm) return;
+    loadMarks();
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = cleanText(document.getElementById("guest-name").value, 24);
+      var message = cleanText(document.getElementById("guest-message").value, 80);
+      if (!name) {
+        setGuestStatus("A name is required.");
+        return;
+      }
+      if (blocked(name + " " + message)) {
+        setGuestStatus("That mark can't be saved.");
+        return;
+      }
+      if (Date.now() - lastSubmit < 30000) {
+        setGuestStatus("Please wait a moment before leaving another mark.");
+        return;
+      }
+      pendingMark = { name: name, message: message };
+      confirm.hidden = false;
+      setGuestStatus("");
+    });
+    document.getElementById("guest-no").addEventListener("click", function () {
+      pendingMark = null;
+      confirm.hidden = true;
+    });
+    document.getElementById("guest-yes").addEventListener("click", function () {
+      if (!pendingMark) return;
+      var payload = pendingMark;
+      pendingMark = null;
+      confirm.hidden = true;
+      setGuestStatus("Saving…");
+      fetch(guestUrl("/rows"), {
+        method: "POST",
+        headers: guestHeaders(),
+        body: JSON.stringify({ rowId: "unique()", data: payload })
+      }).then(function (res) {
+        if (!res.ok) throw new Error("save");
+        return res.json();
+      }).then(function (row) {
+        lastSubmit = Date.now();
+        form.reset();
+        setGuestStatus("Your mark is saved.");
+        return loadMarks(row.$id);
+      }).catch(function () {
+        setGuestStatus("The mark could not be saved. Please try again later.");
+      });
+    });
   }
 })();
