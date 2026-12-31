@@ -1,5 +1,6 @@
 {
   "entries": [
+    {"date": "2026-01-31", "clip": "2026-01-31", "width": 720, "height": 1280, "people": []},
     {"date": "2026-04-08", "clip": "2026-04-08", "width": 720, "height": 1276, "people": []},
     {"date": "2026-04-15", "clip": "2026-04-15", "width": 480, "height": 854, "caption": "يوم ميلادي", "birthday": true, "people": []},
     {"date": "2026-05-26", "photos": ["2026-05-26_eid-1", "2026-05-26_eid-2", "2026-05-26_eid-3", "2026-05-26_eid-4"], "caption": "عيد الأضحى", "people": []},
@@ -21,6 +22,7 @@
     {"date": "2026-11-26", "time": "07:41", "stem": "2026-11-26_074126", "people": ["F3osi", "Nawaf"]},
     {"date": "2026-11-30", "time": "09:11", "stem": "2026-11-30_091137", "people": ["F3osi", "Nawaf"]},
     {"date": "2026-12-01", "time": "01:35", "stem": "2026-12-01_013544", "people": ["F3osi", "Faisal"]},
+    {"date": "2026-12-04", "clip": "2026-12-04", "width": 480, "height": 854, "people": []},
     {"date": "2026-12-10", "time": "09:26", "stem": "2026-12-10_092607", "people": ["F3osi", "Nawaf"]},
     {"date": "2026-12-13", "time": "00:43", "stem": "2026-12-13_004302", "people": ["F3osi", "Faisal"]},
     {"date": "2026-12-14", "photos": ["2026-12-14_tree-planting-group", "2026-12-14_tree-planting-sapling"], "people": []},
