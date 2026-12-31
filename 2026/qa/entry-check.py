@@ -20,12 +20,12 @@ PAGE_FILES = [
     ROOT / "2026" / "styles.css",
 ]
 EXCLUDED = "223148"
-OLD_REF = "origin/main:2026/data.json"
+OLD_REF = "93bd9a2:2026/data.json"
 
 NEW_ITEMS = [
     {
-        "id": "Jan 31 clip",
-        "match": lambda e: e.get("date") == "2026-01-31" and e.get("clip") == "2026-01-31",
+        "id": "Dec 31 clip",
+        "match": lambda e: e.get("date") == "2026-12-31" and e.get("clip") == "2026-12-31",
         "people": [],
         "caption": None,
     },
@@ -218,6 +218,8 @@ def main() -> int:
     dec25 = [e for e in new_entries if e.get("date") == "2026-12-25"]
     if [bool(e.get("clip")) for e in dec25] != [False, True]:
         errors.append("Dec 25 photo and clip are out of order")
+    if not new_entries or new_entries[-1].get("clip") != "2026-12-31":
+        errors.append("Dec 31 clip is not the last timeline entry")
 
     count_hits = page_shows_counts()
     if count_hits:
