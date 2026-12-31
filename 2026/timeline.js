@@ -69,23 +69,29 @@
           people: people,
           audio: entry.audio !== false
         });
-        article.className = "entry is-plain is-clip" + (entry.birthday ? " is-birthday" : "");
+        article.className = "entry is-clip" + (people.length ? "" : " is-plain") + (entry.birthday ? " is-birthday" : "");
         var caption = entry.caption
           ? '<p class="caption" lang="ar" dir="rtl"><bdi>' + entry.caption + "</bdi></p>"
           : "";
         var burst = entry.birthday
           ? '<span class="burst" aria-hidden="true">' + "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>" + "</span>"
           : "";
+        var withPeople = people.length ? " with " + people.join(", ") : "";
         article.innerHTML =
           '<div><p class="date"><strong>' + label + "</strong></p>" +
           '<div class="clip-wrap">' + burst +
-          '<button class="clip" type="button" data-index="' + clipIndex + '" aria-label="Play clip from ' + label + '">' +
+          '<button class="clip" type="button" data-index="' + clipIndex + '" aria-label="Play clip from ' + label + withPeople + '">' +
           '<span class="clip-frame" aria-hidden="true"></span>' +
           '<video playsinline webkit-playsinline muted loop preload="none" width="' + (entry.width || 720) + '" height="' + (entry.height || 1276) + '" poster="media/' + entry.clip + '-poster.webp" data-src="media/' + entry.clip + '.mp4"></video>' +
           '<span class="clip-mask" aria-hidden="true"></span>' +
           '<span class="clip-badge">clip</span>' +
           '<span class="clip-progress" aria-hidden="true"><i></i></span>' +
-          "</button>" + caption + "</div></div>";
+          "</button>" + caption + "</div></div>" +
+          (people.length
+            ? '<div class="people">' + people.map(function (name) {
+              return '<div class="person"><img src="' + AVATARS[name] + '" alt="" width="48" height="48" loading="lazy" decoding="async" /><span>' + name + "</span></div>";
+            }).join("") + "</div>"
+            : "");
         main.appendChild(article);
         return;
       }

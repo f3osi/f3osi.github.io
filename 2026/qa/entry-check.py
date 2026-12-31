@@ -42,6 +42,12 @@ NEW_ITEMS = [
         "caption": None,
     },
     {
+        "id": "Dec 31 second clip",
+        "match": lambda e: e.get("date") == "2026-12-31" and e.get("clip") == "2026-12-31-2",
+        "people": ["F3osi"],
+        "caption": None,
+    },
+    {
         "id": "Apr 8 clip",
         "match": lambda e: e.get("date") == "2026-04-08" and e.get("clip") == "2026-04-08",
         "people": [],
@@ -266,8 +272,11 @@ def main() -> int:
     exam = next((e for e in jul13 if e.get("stem") == "2026-07-13_exam-hall"), None)
     if not exam or exam.get("time") != "06:00":
         errors.append("Jul 13 exam hall photo is missing time 06:00")
-    if not new_entries or new_entries[-1].get("clip") != "2026-12-31":
-        errors.append("Dec 31 clip is not the last timeline entry")
+    dec31 = [e for e in new_entries if e.get("date") == "2026-12-31"]
+    if [e.get("clip") for e in dec31] != ["2026-12-31", "2026-12-31-2"]:
+        errors.append("Dec 31 second clip is not after the juice-shop clip")
+    if not new_entries or new_entries[-1].get("clip") != "2026-12-31-2":
+        errors.append("Dec 31 second clip is not the last timeline entry")
 
     count_hits = page_shows_counts()
     if count_hits:

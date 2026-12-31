@@ -37,6 +37,7 @@
     {"date": "2026-12-23", "time": "03:15", "stem": "2026-12-23_031526", "people": ["F3osi", "Faisal"]},
     {"date": "2026-12-25", "time": "03:02", "stem": "2026-12-25_030230", "people": ["F3osi", "Faisal"]},
     {"date": "2026-12-25", "clip": "2026-12-25", "width": 480, "height": 854, "people": []},
-    {"date": "2026-12-31", "clip": "2026-12-31", "width": 720, "height": 1280, "people": []}
+    {"date": "2026-12-31", "clip": "2026-12-31", "width": 720, "height": 1280, "people": []},
+    {"date": "2026-12-31", "clip": "2026-12-31-2", "width": 720, "height": 1280, "people": ["F3osi"]}
   ]
 }
