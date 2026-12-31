@@ -48,6 +48,12 @@ NEW_ITEMS = [
         "caption": None,
     },
     {
+        "id": "Apr 8 DM photo",
+        "match": lambda e: e.get("date") == "2026-04-08" and e.get("stem") == "2026-04-08_dm",
+        "people": ["F3osi"],
+        "caption": None,
+    },
+    {
         "id": "Apr 15 birthday clip",
         "match": lambda e: e.get("date") == "2026-04-15" and e.get("clip") == "2026-04-15",
         "people": [],
@@ -248,6 +254,12 @@ def main() -> int:
         errors.append("Jan 10 clip is not the first timeline entry")
     if len(new_entries) < 2 or new_entries[1].get("stem") != "2026-03-13_faisal-msg":
         errors.append("Mar 13 photo is not the second timeline entry")
+    apr8 = [e for e in new_entries if e.get("date") == "2026-04-08"]
+    if [e.get("stem") or e.get("clip") for e in apr8] != ["2026-04-08_dm", "2026-04-08"]:
+        errors.append("Apr 8 DM photo is not before the April 8 clip")
+    dm = next((e for e in apr8 if e.get("stem") == "2026-04-08_dm"), None)
+    if not dm or dm.get("time") != "06:34":
+        errors.append("Apr 8 DM photo is missing time 06:34")
     jul13 = [e for e in new_entries if e.get("date") == "2026-07-13"]
     if [e.get("stem") for e in jul13] != ["2026-07-13_exam-hall", "2026-07-13_081822"]:
         errors.append("Jul 13 exam hall photo is not before the 08:18 entry")
