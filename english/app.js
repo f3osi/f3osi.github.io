@@ -1455,7 +1455,7 @@
   else home();
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function () {
+    navigator.serviceWorker.register("sw.js", { scope: "./" }).then(function () { return navigator.serviceWorker.ready; }).then(function () {
       var badge = document.getElementById("offline-badge");
       function paintBadge() { if (badge) badge.hidden = navigator.onLine; }
       paintBadge();
