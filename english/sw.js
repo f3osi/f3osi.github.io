@@ -1,4 +1,5 @@
-var CACHE = "mamdouh-english-v11";
+var CACHE = "mamdouh-english-v12";
+var PREFIX = "mamdouh-english-";
 var PRECACHE = [
   "./",
   "./index.html",
@@ -28,14 +29,17 @@ self.addEventListener("install", function (event) {
 
 self.addEventListener("activate", function (event) {
   event.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (key) { return key !== CACHE; }).map(function (key) {
-      return caches.delete(key);
-    }));
+    return Promise.all(keys.filter(function (key) {
+      return key.indexOf(PREFIX) === 0 && key !== CACHE;
+    }).map(function (key) { return caches.delete(key); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
 self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
+  var scope = new URL(self.registration.scope);
+  var url = new URL(event.request.url);
+  if (url.origin !== scope.origin || url.pathname.indexOf(scope.pathname) !== 0) return;
   event.respondWith(caches.match(event.request).then(function (cached) {
     if (cached) return cached;
     return fetch(event.request).then(function (response) {
