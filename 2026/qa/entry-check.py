@@ -30,6 +30,12 @@ NEW_ITEMS = [
         "caption": None,
     },
     {
+        "id": "Mar 13 Faisal message",
+        "match": lambda e: e.get("date") == "2026-03-13" and e.get("stem") == "2026-03-13_faisal-msg",
+        "people": ["F3osi", "Faisal"],
+        "caption": None,
+    },
+    {
         "id": "Dec 31 clip",
         "match": lambda e: e.get("date") == "2026-12-31" and e.get("clip") == "2026-12-31",
         "people": [],
@@ -226,6 +232,8 @@ def main() -> int:
         errors.append("Dec 25 photo and clip are out of order")
     if not new_entries or new_entries[0].get("clip") != "2026-01-10":
         errors.append("Jan 10 clip is not the first timeline entry")
+    if len(new_entries) < 2 or new_entries[1].get("stem") != "2026-03-13_faisal-msg":
+        errors.append("Mar 13 photo is not the second timeline entry")
     if not new_entries or new_entries[-1].get("clip") != "2026-12-31":
         errors.append("Dec 31 clip is not the last timeline entry")
 
