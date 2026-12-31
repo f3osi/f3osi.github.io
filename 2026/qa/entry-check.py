@@ -67,6 +67,18 @@ NEW_ITEMS = [
         "caption": "عيد الأضحى",
     },
     {
+        "id": "Jun 6 clip",
+        "match": lambda e: e.get("date") == "2026-06-06" and e.get("clip") == "2026-06-06",
+        "people": [],
+        "caption": None,
+    },
+    {
+        "id": "Jul 13 exam hall photo",
+        "match": lambda e: e.get("date") == "2026-07-13" and e.get("stem") == "2026-07-13_exam-hall",
+        "people": ["F3osi"],
+        "caption": None,
+    },
+    {
         "id": "Oct 21 Rocket League photo",
         "match": lambda e: e.get("date") == "2026-10-21" and e.get("stem") == "2026-10-21_rocket-league",
         "people": ["F3osi", "Nawaf"],
@@ -201,6 +213,8 @@ def main() -> int:
         entry = matches[0]
         if (entry.get("people") or []) != item["people"]:
             errors.append(f"{item['id']}: people {entry.get('people')} != {item['people']}")
+        if item["id"] == "Jun 6 clip" and entry.get("audio") is not False:
+            errors.append("Jun 6 clip must be marked as having no audio")
         caption = entry.get("caption")
         if caption != item["caption"]:
             errors.append(f"{item['id']}: caption {caption!r} != {item['caption']!r}")
@@ -234,6 +248,12 @@ def main() -> int:
         errors.append("Jan 10 clip is not the first timeline entry")
     if len(new_entries) < 2 or new_entries[1].get("stem") != "2026-03-13_faisal-msg":
         errors.append("Mar 13 photo is not the second timeline entry")
+    jul13 = [e for e in new_entries if e.get("date") == "2026-07-13"]
+    if [e.get("stem") for e in jul13] != ["2026-07-13_exam-hall", "2026-07-13_081822"]:
+        errors.append("Jul 13 exam hall photo is not before the 08:18 entry")
+    exam = next((e for e in jul13 if e.get("stem") == "2026-07-13_exam-hall"), None)
+    if not exam or exam.get("time") != "06:00":
+        errors.append("Jul 13 exam hall photo is missing time 06:00")
     if not new_entries or new_entries[-1].get("clip") != "2026-12-31":
         errors.append("Dec 31 clip is not the last timeline entry")
 

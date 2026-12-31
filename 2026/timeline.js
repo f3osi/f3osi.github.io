@@ -66,7 +66,8 @@
           src: "media/" + entry.clip + ".mp4",
           poster: "media/" + entry.clip + "-poster.webp",
           label: label,
-          people: people
+          people: people,
+          audio: entry.audio !== false
         });
         article.className = "entry is-plain is-clip" + (entry.birthday ? " is-birthday" : "");
         var caption = entry.caption
@@ -281,8 +282,9 @@
       video.setAttribute("aria-label", "Clip from " + item.label);
       video.poster = item.poster;
       video.src = item.src;
-      video.muted = false;
+      video.muted = item.audio === false;
       video.playsInline = true;
+      viewer.classList.toggle("is-silent", item.audio === false);
       var play = video.play();
       if (play && play.catch) play.catch(function () {});
     } else {
@@ -305,6 +307,7 @@
     var video = document.getElementById("viewer-video");
     video.pause();
     viewer.classList.remove("is-open");
+    viewer.classList.remove("is-silent");
     window.setTimeout(function () {
       viewer.hidden = true;
       document.querySelectorAll(".clip").forEach(function (clip) {
