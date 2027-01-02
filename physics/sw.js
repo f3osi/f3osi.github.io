@@ -1,4 +1,4 @@
-var CACHE = "mamdouh-physics-v1";
+var CACHE = "mamdouh-physics-v2";
 var PREFIX = "mamdouh-physics-";
 var PRECACHE = [
   "./",
@@ -27,7 +27,46 @@ var PRECACHE = [
   "./img/r46.png",
   "./img/m01.png",
   "./img/w11.png",
-  "./img/h03.png"
+  "./img/h03.png",
+  "./img/r18.png",
+  "./img/r23.png",
+  "./img/r31.png",
+  "./img/r34.png",
+  "./img/r35.png",
+  "./img/r42.png",
+  "./img/r43.png",
+  "./img/r44.png",
+  "./img/r45.png",
+  "./img/r48.png",
+  "./img/r49.png",
+  "./img/r50.png",
+  "./img/r51.png",
+  "./img/r52.png",
+  "./img/m16.png",
+  "./img/m19.png",
+  "./img/m20.png",
+  "./img/m21.png",
+  "./img/m26.png",
+  "./img/m35.png",
+  "./img/m36.png",
+  "./img/m38.png",
+  "./img/w6.png",
+  "./img/w9.png",
+  "./img/w16.png",
+  "./img/w20.png",
+  "./img/w24.png",
+  "./img/w33.png",
+  "./img/w41.png",
+  "./img/w69.png",
+  "./img/w71.png",
+  "./img/w72.png",
+  "./img/w73.png",
+  "./img/p27.png",
+  "./img/p32.png",
+  "./img/p34.png",
+  "./img/p42.png",
+  "./img/h21.png",
+  "./img/h46.png"
 ];
 
 self.addEventListener("install", function (event) {
